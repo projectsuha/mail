@@ -33,6 +33,7 @@ button{font:inherit;cursor:pointer}
 /* İçerik + üst çubuk */
 .icerik{display:flex;flex-direction:column;min-width:0;min-height:0}
 .ubar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--bg2);flex:none}
+.ubar[hidden]{display:none}
 .ib{border:1px solid var(--line);background:var(--bg2);color:var(--fg2);border-radius:7px;min-width:32px;height:30px;padding:0 8px;
   font-size:15px;line-height:1}
 .ib:hover{background:var(--bg);color:var(--fg)}

@@ -1,6 +1,6 @@
 // Suha Mail (IMAP) — kendi altyapımız (Google'a bağlı değil).
 // Aşama 1-6: klasörler, okuma, gönderme, ek, işlemler, önbellek, birleşik kutu, OAuth.
-const { app, BrowserWindow, Menu, ipcMain, safeStorage, shell, dialog } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, safeStorage, shell, dialog, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { ImapFlow } = require('imapflow');
@@ -327,6 +327,11 @@ function createWindow() {
 }
 // Webview'ler (Gmail/Yandex/Outlook): açılır pencerelere (yeni posta, eklenti) izin ver;
 // dış https bağlantılarını sistem tarayıcısında aç.
+// Kasa sekmesi için pano köprüsü (kopyala + çıkışta temizle)
+ipcMain.handle('pano-yaz', (_e, m) => { try { clipboard.writeText(String(m ?? '')); return true; } catch { return false; } });
+ipcMain.handle('pano-temizle', () => { try { clipboard.clear(); return true; } catch { return false; } });
+app.on('before-quit', () => { try { clipboard.clear(); } catch {} });
+
 app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() === 'webview') {
     contents.setWindowOpenHandler(({ url }) => {

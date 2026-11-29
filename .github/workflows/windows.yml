@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [kabuk]
-    paths: ['main.js', 'preload.js', 'imap-preload.js', 'renderer/**', 'imap/**', 'package.json', '.github/workflows/windows.yml']
+    paths: ['main.js', 'preload.js', 'imap-preload.js', 'kasa-preload.js', 'renderer/**', 'imap/**', 'kasa/**', 'package.json', '.github/workflows/windows.yml']
 permissions:
   contents: write
 jobs:

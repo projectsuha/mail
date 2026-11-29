@@ -6,7 +6,8 @@ const SERVISLER = [
   { id: 'gmail',   ad: 'Gmail',   url: 'https://mail.google.com/',      renk: '#ea4335', harf: 'G', web: true },
   { id: 'yandex',  ad: 'Yandex',  url: 'https://mail.yandex.com/',      renk: '#ff3333', harf: 'Y', web: true },
   { id: 'outlook', ad: 'Outlook', url: 'https://outlook.live.com/mail/', renk: '#0f6cbd', harf: 'O', web: true },
-  { id: 'imap',    ad: 'IMAP',    url: null,                             renk: '#2f6bb3', harf: '✉', web: false },
+  { id: 'imap',    ad: 'IMAP',    web: false, renk: '#2f6bb3', harf: '✉', yerel: { src: 'imapSrc', preload: 'imapPreload' } },
+  { id: 'kasa',    ad: 'Kasa',    web: false, renk: '#b8860b', harf: '🔒', yerel: { src: 'kasaSrc', preload: 'kasaPreload' } },
 ];
 const G = {};          // id -> { w, kap }
 let aktif = null;
@@ -36,10 +37,10 @@ function olustur(s) {
     w.setAttribute('allowpopups', '');
     w.setAttribute('src', s.url);
   } else {
-    w.setAttribute('partition', 'persist:imap');
-    w.setAttribute('preload', window.suha.imapPreload);
+    w.setAttribute('partition', 'persist:' + s.id);
+    w.setAttribute('preload', window.suha[s.yerel.preload]);
     w.setAttribute('webpreferences', 'contextIsolation=yes,sandbox=no');
-    w.setAttribute('src', window.suha.imapSrc);
+    w.setAttribute('src', window.suha[s.yerel.src]);
   }
   const yuk = document.createElement('div'); yuk.className = 'yuk'; yuk.innerHTML = '<div class="spin"></div>';
   let bitti = false;

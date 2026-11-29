@@ -1,7 +1,7 @@
 {
   "name": "suha-mail",
   "productName": "Suha Mail",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Suha Mail — Gmail, Yandex, Outlook ve IMAP motoru tek pencerede",
   "author": "Sinan Erdoğan",
   "private": true,
@@ -20,7 +20,7 @@
     "appId": "com.snnerdogan98.suhamail",
     "productName": "Suha Mail",
     "copyright": "Sinan Erdoğan",
-    "files": ["main.js", "preload.js", "imap-preload.js", "renderer/**/*", "imap/**/*", "package.json"],
+    "files": ["main.js", "preload.js", "imap-preload.js", "kasa-preload.js", "renderer/**/*", "imap/**/*", "kasa/**/*", "package.json"],
     "win": { "target": "nsis", "icon": "imap/simge/mail.ico" },
     "nsis": {
       "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true,
