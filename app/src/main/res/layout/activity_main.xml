@@ -17,7 +17,7 @@
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:padding="8dp"
-        android:background="#22000000"
+        android:background="@color/wk_bar2"
         android:visibility="gone">
 
         <TextView
@@ -27,6 +27,7 @@
             android:layout_weight="1"
             android:singleLine="true"
             android:ellipsize="end"
+            android:textColor="@color/wk_text"
             android:text="" />
 
         <Button
@@ -35,6 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minWidth="48dp"
+            android:textColor="@color/wk_text"
             android:text="▶" />
 
         <Button
@@ -43,6 +45,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minWidth="48dp"
+            android:textColor="@color/wk_text"
             android:text="⏭" />
 
         <Button
@@ -50,6 +53,7 @@
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:textColor="@color/wk_accent"
             android:text="@string/studyo" />
     </LinearLayout>
 </LinearLayout>

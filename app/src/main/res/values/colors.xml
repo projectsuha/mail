@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Walkman: koyu/siyah zemin + canlı turuncu vurgu -->
+    <color name="wk_bg">#0D0D0D</color>
+    <color name="wk_bar">#161616</color>
+    <color name="wk_status">#000000</color>
+    <color name="wk_accent">#FF6A00</color>
+    <color name="wk_bar2">#1C1C1C</color>
+    <color name="wk_line">#2A2A2A</color>
+    <color name="wk_text">#ECECEC</color>
+    <color name="wk_text2">#9A9A9A</color>
+</resources>

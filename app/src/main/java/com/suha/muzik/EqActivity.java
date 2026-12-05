@@ -62,7 +62,7 @@ public class EqActivity extends AppCompatActivity {
         root.removeAllViews();
         Effects fx = bound ? svc.getEffects() : null;
         if (fx == null || fx.eq == null) {
-            baslik(getString(R.string.once_cal));
+            metin(getString(R.string.once_cal));
             return;
         }
 
@@ -112,9 +112,11 @@ public class EqActivity extends AppCompatActivity {
     private void baslik(String t) {
         TextView tv = new TextView(this);
         tv.setText(t);
-        tv.setTextSize(16);
+        tv.setTextSize(15);
         tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
-        tv.setPadding(0, dp(18), 0, dp(4));
+        tv.setAllCaps(true);
+        tv.setTextColor(getResources().getColor(R.color.wk_accent));
+        tv.setPadding(0, dp(20), 0, dp(4));
         root.addView(tv);
     }
 
