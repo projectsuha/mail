@@ -14,6 +14,7 @@ public class SongStore {
         List<Song> list = new ArrayList<>();
         String[] proj = {
                 MediaStore.Audio.Media._ID,
+                MediaStore.Audio.Media.ALBUM_ID,
                 MediaStore.Audio.Media.TITLE,
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
@@ -28,6 +29,7 @@ public class SongStore {
                     MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC");
             if (cur != null) {
                 int iId = cur.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
+                int iAlb = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID);
                 int iT = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
                 int iAr = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
                 int iAl = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM);
@@ -35,7 +37,7 @@ public class SongStore {
                 int iDur = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
                 while (cur.moveToNext()) {
                     list.add(new Song(
-                            cur.getLong(iId), cur.getString(iT), cur.getString(iAr),
+                            cur.getLong(iId), cur.getLong(iAlb), cur.getString(iT), cur.getString(iAr),
                             cur.getString(iAl), cur.getString(iD), cur.getLong(iDur)));
                 }
             }

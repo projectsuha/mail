@@ -20,6 +20,14 @@
         android:background="@color/wk_bar2"
         android:visibility="gone">
 
+        <ImageView
+            android:id="@+id/barCover"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginRight="10dp"
+            android:scaleType="centerCrop"
+            android:contentDescription="@null" />
+
         <TextView
             android:id="@+id/barTitle"
             android:layout_width="0dp"

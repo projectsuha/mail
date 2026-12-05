@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Binder;
@@ -46,6 +47,8 @@ public class PlaybackService extends Service
     private boolean noisyKayitli = false;
     private boolean hazir = false;
     private Listener listener;
+    private Bitmap art;
+    private long artAlbum = -1;
 
     public interface Listener { void onDegisti(); }
 
@@ -126,7 +129,25 @@ public class PlaybackService extends Service
             try { effects = new Effects(mp.getAudioSessionId()); } catch (Throwable ignored) {}
         }
         if (requestFocus()) { mp.start(); registerNoisy(); }
+        kapakYukle();
         updateSession(); bildirim(); notifyUi();
+    }
+
+    /** Geçerli şarkının kapağını arka planda yükler; gelince kilit ekranı + bildirime işler. */
+    private void kapakYukle() {
+        final Song s = current();
+        if (s == null) return;
+        if (s.albumId == artAlbum) return; // zaten yüklü (null kapak da olsa tekrar deneme)
+        int px = Math.round(320 * getResources().getDisplayMetrics().density);
+        AlbumArt.yukle(getApplicationContext(), s.albumId, px, new AlbumArt.Cb() {
+            @Override public void geldi(Bitmap b) {
+                Song now = current();
+                if (now != null && now.albumId == s.albumId) {
+                    art = b; artAlbum = s.albumId;
+                    updateSession(); bildirim();
+                }
+            }
+        });
     }
 
     @Override public boolean onError(MediaPlayer m, int what, int extra) {
@@ -197,12 +218,14 @@ public class PlaybackService extends Service
     private void updateSession() {
         Song s = current();
         if (s == null) return;
-        session.setMetadata(new MediaMetadataCompat.Builder()
+        MediaMetadataCompat.Builder mb = new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.artist)
                 .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, s.album)
-                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration())
-                .build());
+                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration());
+        if (art != null && s.albumId == artAlbum)
+            mb.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
+        session.setMetadata(mb.build());
         int st = isPlaying() ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
         session.setPlaybackState(new PlaybackStateCompat.Builder()
                 .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE
@@ -236,6 +259,7 @@ public class PlaybackService extends Service
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentTitle(s.title)
                 .setContentText(s.artist)
+                .setLargeIcon(art != null && s.albumId == artAlbum ? art : null)
                 .setContentIntent(content)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOnlyAlertOnce(true)

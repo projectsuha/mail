@@ -8,9 +8,10 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.graphics.Bitmap;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -32,6 +33,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     private List<Song> songs = new ArrayList<>();
     private ListView list;
     private View bar;
+    private ImageView barCover;
     private TextView barTitle;
     private Button barPlay;
 
@@ -50,6 +52,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         setContentView(R.layout.activity_main);
         list = findViewById(R.id.list);
         bar = findViewById(R.id.bar);
+        barCover = findViewById(R.id.barCover);
         barTitle = findViewById(R.id.barTitle);
         barPlay = findViewById(R.id.barPlay);
 
@@ -92,17 +95,28 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
 
     private void yukle() {
         songs = SongStore.tara(this);
-        list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, songs));
+        list.setAdapter(new SongAdapter(this, songs));
         if (songs.isEmpty()) Toast.makeText(this, R.string.muzik_yok, Toast.LENGTH_LONG).show();
     }
 
     @Override public void onDegisti() {
         runOnUiThread(() -> {
-            Song cur = bound ? svc.current() : null;
+            final Song cur = bound ? svc.current() : null;
             if (cur == null) { bar.setVisibility(View.GONE); return; }
             bar.setVisibility(View.VISIBLE);
             barTitle.setText(cur.toString());
             barPlay.setText(svc.isPlaying() ? "⏸" : "▶");
+            int px = Math.round(44 * getResources().getDisplayMetrics().density);
+            barCover.setTag(cur.albumId);
+            Bitmap mem = AlbumArt.bellek(cur.albumId);
+            if (mem != null) barCover.setImageBitmap(mem);
+            else {
+                barCover.setImageBitmap(AlbumArt.placeholder(this));
+                AlbumArt.yukle(this, cur.albumId, px, b -> {
+                    Object tag = barCover.getTag();
+                    if (b != null && tag != null && (Long) tag == cur.albumId) barCover.setImageBitmap(b);
+                });
+            }
         });
     }
 }
