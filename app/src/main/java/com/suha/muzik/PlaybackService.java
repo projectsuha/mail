@@ -1,0 +1,282 @@
+package com.suha.muzik;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.os.Binder;
+import android.os.Build;
+import android.os.IBinder;
+import android.support.v4.media.MediaMetadataCompat;
+import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
+
+import androidx.core.app.NotificationCompat;
+import androidx.media.session.MediaButtonReceiver;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Oynatma çekirdeği: MediaPlayer + MediaSessionCompat (kilit ekranı, kulaklık düğmesi),
+ * AudioFocus, ACTION_AUDIO_BECOMING_NOISY (kablo çekilince durdur), MediaStyle bildirim.
+ * Efektler (Effects) ilk şarkı hazır olunca audioSessionId'ye bağlanır.
+ */
+public class PlaybackService extends Service
+        implements MediaPlayer.OnPreparedListener, MediaPlayer.OnCompletionListener,
+        MediaPlayer.OnErrorListener, AudioManager.OnAudioFocusChangeListener {
+
+    public static final String CH = "oynatma";
+    public static final int NID = 1;
+
+    private final IBinder binder = new LocalBinder();
+    private MediaPlayer mp;
+    private MediaSessionCompat session;
+    private AudioManager am;
+    private Effects effects;
+    private final List<Song> queue = new ArrayList<>();
+    private int index = -1;
+    private boolean noisyKayitli = false;
+    private boolean hazir = false;
+    private Listener listener;
+
+    public interface Listener { void onDegisti(); }
+
+    public class LocalBinder extends Binder {
+        PlaybackService get() { return PlaybackService.this; }
+    }
+
+    private final BroadcastReceiver noisy = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())) pause();
+        }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        kanalKur();
+        session = new MediaSessionCompat(this, "SuhaMuzik");
+        session.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS
+                | MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        session.setCallback(new MediaSessionCompat.Callback() {
+            @Override public void onPlay() { resume(); }
+            @Override public void onPause() { pause(); }
+            @Override public void onSkipToNext() { next(); }
+            @Override public void onSkipToPrevious() { prev(); }
+            @Override public void onSeekTo(long pos) { seekTo((int) pos); }
+            @Override public void onStop() { stopSelf(); }
+        });
+        session.setActive(true);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        MediaButtonReceiver.handleIntent(session, intent);
+        return START_NOT_STICKY;
+    }
+
+    /* ── dış arayüz ── */
+    public void setListener(Listener l) { listener = l; }
+    public List<Song> getQueue() { return queue; }
+    public int getIndex() { return index; }
+    public Song current() { return (index >= 0 && index < queue.size()) ? queue.get(index) : null; }
+    public boolean isPlaying() { return mp != null && hazir && mp.isPlaying(); }
+    public int position() { try { return mp != null && hazir ? mp.getCurrentPosition() : 0; } catch (Throwable t) { return 0; } }
+    public int duration() { try { return mp != null && hazir ? mp.getDuration() : 0; } catch (Throwable t) { return 0; } }
+    public Effects getEffects() { return effects; }
+
+    public void setQueue(List<Song> songs, int start) {
+        queue.clear();
+        queue.addAll(songs);
+        playIndex(start);
+    }
+
+    public void playIndex(int i) {
+        if (i < 0 || i >= queue.size()) return;
+        index = i;
+        hazir = false;
+        if (mp == null) {
+            mp = new MediaPlayer();
+            mp.setOnPreparedListener(this);
+            mp.setOnCompletionListener(this);
+            mp.setOnErrorListener(this);
+        } else {
+            mp.reset();
+        }
+        try {
+            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            mp.setDataSource(getApplicationContext(), queue.get(i).uri());
+            mp.prepareAsync();
+        } catch (Exception e) {
+            next();
+        }
+        notifyUi();
+    }
+
+    @Override public void onPrepared(MediaPlayer m) {
+        hazir = true;
+        if (effects == null) {
+            try { effects = new Effects(mp.getAudioSessionId()); } catch (Throwable ignored) {}
+        }
+        if (requestFocus()) { mp.start(); registerNoisy(); }
+        updateSession(); bildirim(); notifyUi();
+    }
+
+    @Override public boolean onError(MediaPlayer m, int what, int extra) {
+        hazir = false;
+        return false; // onCompletion çağrılmaz; elle sonrakine geçelim
+    }
+
+    @Override public void onCompletion(MediaPlayer m) { next(); }
+
+    public void togglePlay() { if (isPlaying()) pause(); else resume(); }
+
+    public void resume() {
+        if (mp == null || !hazir) { if (index >= 0) playIndex(index); return; }
+        if (requestFocus()) { mp.start(); registerNoisy(); updateSession(); bildirim(); notifyUi(); }
+    }
+
+    public void pause() {
+        if (mp != null && hazir && mp.isPlaying()) { mp.pause(); updateSession(); bildirim(); notifyUi(); }
+    }
+
+    public void next() {
+        if (index + 1 < queue.size()) playIndex(index + 1);
+        else { if (mp != null && hazir) mp.pause(); updateSession(); bildirim(); notifyUi(); }
+    }
+
+    public void prev() {
+        if (mp == null) return;
+        if (position() > 3000) seekTo(0);
+        else if (index > 0) playIndex(index - 1);
+        else seekTo(0);
+    }
+
+    public void seekTo(int ms) { if (mp != null && hazir) { try { mp.seekTo(ms); } catch (Throwable ignored) {} updateSession(); } }
+
+    /* ── ses odağı ── */
+    private boolean requestFocus() {
+        int r = am.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+        return r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+
+    @Override public void onAudioFocusChange(int f) {
+        switch (f) {
+            case AudioManager.AUDIOFOCUS_LOSS:
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
+                pause();
+                break;
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
+                if (mp != null && hazir) mp.setVolume(.3f, .3f);
+                break;
+            case AudioManager.AUDIOFOCUS_GAIN:
+                if (mp != null && hazir) mp.setVolume(1f, 1f);
+                break;
+        }
+    }
+
+    private void registerNoisy() {
+        if (!noisyKayitli) {
+            registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+            noisyKayitli = true;
+        }
+    }
+
+    private void unregisterNoisy() {
+        if (noisyKayitli) { try { unregisterReceiver(noisy); } catch (Exception ignored) {} noisyKayitli = false; }
+    }
+
+    /* ── MediaSession durumu ── */
+    private void updateSession() {
+        Song s = current();
+        if (s == null) return;
+        session.setMetadata(new MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.artist)
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, s.album)
+                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration())
+                .build());
+        int st = isPlaying() ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+        session.setPlaybackState(new PlaybackStateCompat.Builder()
+                .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE
+                        | PlaybackStateCompat.ACTION_PLAY_PAUSE
+                        | PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                        | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                        | PlaybackStateCompat.ACTION_SEEK_TO
+                        | PlaybackStateCompat.ACTION_STOP)
+                .setState(st, position(), 1f)
+                .build());
+    }
+
+    /* ── bildirim ── */
+    private void kanalKur() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CH, "Oynatma", NotificationManager.IMPORTANCE_LOW);
+            ch.setShowBadge(false);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.createNotificationChannel(ch);
+        }
+    }
+
+    private void bildirim() {
+        Song s = current();
+        if (s == null) return;
+        boolean playing = isPlaying();
+        PendingIntent content = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class), pendingFlag());
+
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(s.title)
+                .setContentText(s.artist)
+                .setContentIntent(content)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOnlyAlertOnce(true)
+                .addAction(android.R.drawable.ic_media_previous, "Önceki",
+                        MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS))
+                .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                        playing ? "Duraklat" : "Çal",
+                        MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PLAY_PAUSE))
+                .addAction(android.R.drawable.ic_media_next, "Sonraki",
+                        MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_SKIP_TO_NEXT))
+                .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
+                        .setMediaSession(session.getSessionToken())
+                        .setShowActionsInCompactView(0, 1, 2));
+
+        Notification n = b.build();
+        if (playing) {
+            startForeground(NID, n);
+        } else {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(NID, n);
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_DETACH);
+            else stopForeground(false);
+        }
+    }
+
+    private int pendingFlag() {
+        return Build.VERSION.SDK_INT >= 23
+                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+    }
+
+    private void notifyUi() { if (listener != null) listener.onDegisti(); }
+
+    @Override public IBinder onBind(Intent intent) { return binder; }
+
+    @Override public void onDestroy() {
+        unregisterNoisy();
+        if (effects != null) effects.release();
+        if (mp != null) { try { mp.release(); } catch (Throwable ignored) {} mp = null; }
+        if (session != null) session.release();
+        if (am != null) am.abandonAudioFocus(this);
+        super.onDestroy();
+    }
+}
