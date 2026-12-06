@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Suha Müzik</string>
+    <string name="splash_alt">Walkman tarzı oynatıcı</string>
     <string name="studyo">Stüdyo</string>
     <string name="izin_gerek">Müziği görmek için depolama izni gerekli.</string>
     <string name="muzik_yok">Cihazda müzik bulunamadı.</string>
