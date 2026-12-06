@@ -91,11 +91,31 @@ public class EqActivity extends AppCompatActivity {
             @Override public void onCheckedChanged(CompoundButton b, boolean on) {
                 if (kuruluyor) return;
                 Ses.setClear(EqActivity.this, on);
-                if (on) clearAudioUygula(fx); else duzle(fx);
+                if (on) clearAudioUygula(fx, Ses.clearTon(EqActivity.this)); else duzle(fx);
                 kur();
             }
         });
         root.addView(sw);
+
+        /* ── ClearAudio+ tonu (yalnızca açıkken) ── */
+        if (Ses.clear(this)) {
+            TextView ipu = metin("Ton:");
+            ipu.setTextColor(getResources().getColor(R.color.wk_text2));
+            final String[] tonlar = {"Dengeli", "Canlı", "Yumuşak", "Vokal"};
+            Spinner tonSp = new Spinner(this);
+            tonSp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, tonlar));
+            tonSp.setSelection(Math.max(0, Math.min(tonlar.length - 1, Ses.clearTon(this))));
+            tonSp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> a, View v, int pos, long id) {
+                    if (kuruluyor) return;
+                    Ses.setClearTon(EqActivity.this, pos);
+                    clearAudioUygula(fx, pos);
+                    kur(); // kaydırıcıları yeni tona göre tazele
+                }
+                @Override public void onNothingSelected(AdapterView<?> a) { }
+            });
+            root.addView(tonSp);
+        }
 
         /* ── Ekolayzır ── */
         baslik("Ekolayzır");
@@ -194,20 +214,42 @@ public class EqActivity extends AppCompatActivity {
         kuruluyor = false;
     }
 
-    /* ── ClearAudio+ / düzleştir ── */
-    private void clearAudioUygula(Effects fx) {
+    /* ── ClearAudio+ / düzleştir ──
+       Güçlendirilmiş: ton başına belirgin EQ eğrisi + Clear Bass + VPT + normalizer. */
+    private void clearAudioUygula(Effects fx, int ton) {
         short[] rng = fx.range();
-        short max = rng[1];
+        final short min = rng[0], max = rng[1];
         short n = fx.bands();
         for (short i = 0; i < n; i++) {
-            float pos = n <= 1 ? 0f : (i / (float) (n - 1));
-            float edge = Math.abs(pos - 0.5f) * 2f;          // 0 orta, 1 uçlar
-            fx.setBand(i, (short) (edge * max * 0.6f));        // gülümseme eğrisi
+            float pos = n <= 1 ? 0.5f : (i / (float) (n - 1)); // 0=bas ... 1=tiz
+            float low  = Math.max(0f, 1f - pos / 0.35f);        // bas uç ağırlığı
+            float high = Math.max(0f, (pos - 0.65f) / 0.35f);   // tiz uç ağırlığı
+            float mid  = Math.max(0f, 1f - Math.abs(pos - 0.5f) / 0.30f); // orta ağırlık
+            float g;                                             // -1..+1 (max oranı)
+            switch (ton) {
+                case 1: g =  0.95f * low + 1.00f * high - 0.05f * mid; break; // Canlı: parlak
+                case 2: g =  0.95f * low - 0.35f * high;                break; // Yumuşak: sıcak
+                case 3: g =  0.85f * mid - 0.25f * low - 0.15f * high;  break; // Vokal: orta öne
+                default: g = 0.85f * low + 0.85f * high - 0.12f * mid;  break; // Dengeli
+            }
+            int mB = Math.round(g * max);
+            if (mB > max) mB = max;
+            if (mB < min) mB = min;
+            fx.setBand(i, (short) mB);
         }
         bandlariKaydet(fx);
         Ses.setEqPreset(this, -1);
-        fx.setBass(600); Ses.setBass(this, 600);
-        fx.setVirtualizer(350); Ses.setVirt(this, 350);
+
+        int bass, virt, loud;
+        switch (ton) {
+            case 1: bass = 900; virt = 700; loud = 600; break; // Canlı
+            case 2: bass = 850; virt = 400; loud = 300; break; // Yumuşak
+            case 3: bass = 350; virt = 250; loud = 400; break; // Vokal
+            default: bass = 800; virt = 550; loud = 450; break; // Dengeli
+        }
+        fx.setBass(bass);       Ses.setBass(this, bass);
+        fx.setVirtualizer(virt); Ses.setVirt(this, virt);
+        fx.setLoudness(loud);    Ses.setLoud(this, loud);
     }
 
     private void duzle(Effects fx) {
@@ -217,6 +259,7 @@ public class EqActivity extends AppCompatActivity {
         Ses.setEqPreset(this, -1);
         fx.setBass(0); Ses.setBass(this, 0);
         fx.setVirtualizer(0); Ses.setVirt(this, 0);
+        fx.setLoudness(0); Ses.setLoud(this, 0);
     }
 
     private void bandlariKaydet(Effects fx) {

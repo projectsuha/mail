@@ -15,6 +15,7 @@ public class Ses {
     public static int reverb(Context c) { return p(c).getInt("reverb", 0); }     // 0..6
     public static int eqPreset(Context c){ return p(c).getInt("eqPreset", -1); } // -1 = özel
     public static boolean clear(Context c){ return p(c).getBoolean("clear", false); }
+    public static int clearTon(Context c){ return p(c).getInt("clearTon", 0); } // 0 Dengeli,1 Canlı,2 Yumuşak,3 Vokal
     public static String bands(Context c){ return p(c).getString("bands", ""); } // "mB,mB,..."
 
     public static void setBass(Context c, int v)   { p(c).edit().putInt("bass", v).apply(); }
@@ -23,6 +24,7 @@ public class Ses {
     public static void setReverb(Context c, int v) { p(c).edit().putInt("reverb", v).apply(); }
     public static void setEqPreset(Context c, int v){ p(c).edit().putInt("eqPreset", v).apply(); }
     public static void setClear(Context c, boolean v){ p(c).edit().putBoolean("clear", v).apply(); }
+    public static void setClearTon(Context c, int v){ p(c).edit().putInt("clearTon", v).apply(); }
     public static void setBands(Context c, String v){ p(c).edit().putString("bands", v).apply(); }
 
     /** Saklı EQ bandlarını mB dizisi olarak döndürür (yoksa boş). */
