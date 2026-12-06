@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.view.Gravity;
@@ -11,19 +12,30 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SwitchCompat;
 
-/** Stüdyo: cihazın donanım efektlerini (Effects) kaydırıcılarla sürer. */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Walkman ses merkezi: cihazın donanım efektlerini (Effects / android.media.audiofx) sürer,
+ * ayarları Ses ile kalıcı saklar. ClearAudio+ tek-dokunuş geliştirme, EQ ön ayarları, VPT surround.
+ */
 public class EqActivity extends AppCompatActivity {
 
     private PlaybackService svc;
     private boolean bound = false;
+    private boolean kuruluyor = false;
     private LinearLayout root;
+    private SeekBar[] bandSb;
+    private Spinner eqSpin;
 
     private interface Ayar { void uygula(int deger); }
 
@@ -59,53 +71,180 @@ public class EqActivity extends AppCompatActivity {
     @Override public boolean onSupportNavigateUp() { finish(); return true; }
 
     private void kur() {
+        kuruluyor = true;
         root.removeAllViews();
-        Effects fx = bound ? svc.getEffects() : null;
+        final Effects fx = bound ? svc.getEffects() : null;
         if (fx == null || fx.eq == null) {
             metin(getString(R.string.once_cal));
+            kuruluyor = false;
             return;
         }
 
+        /* ── ClearAudio+ ── */
+        SwitchCompat sw = new SwitchCompat(this);
+        sw.setText("  ClearAudio+  (önerilen ayar)");
+        sw.setTextColor(getResources().getColor(R.color.wk_text));
+        sw.setTextSize(16);
+        sw.setChecked(Ses.clear(this));
+        sw.setPadding(0, dp(6), 0, dp(6));
+        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                if (kuruluyor) return;
+                Ses.setClear(EqActivity.this, on);
+                if (on) clearAudioUygula(fx); else duzle(fx);
+                kur();
+            }
+        });
+        root.addView(sw);
+
         /* ── Ekolayzır ── */
         baslik("Ekolayzır");
+        eqSpin = new Spinner(this);
+        final List<String> presetAd = new ArrayList<>();
+        presetAd.add("Özel");
+        short pc = fx.presetCount();
+        for (short i = 0; i < pc; i++) presetAd.add(fx.presetName(i));
+        eqSpin.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, presetAd));
+        int eqp = Ses.eqPreset(this);
+        eqSpin.setSelection(eqp >= 0 && eqp + 1 < presetAd.size() ? eqp + 1 : 0);
+        eqSpin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> a, View v, int pos, long id) {
+                if (kuruluyor) return;
+                if (pos == 0) { Ses.setEqPreset(EqActivity.this, -1); return; }
+                fx.usePreset((short) (pos - 1));
+                Ses.setEqPreset(EqActivity.this, pos - 1);
+                bandlariKaydet(fx);
+                bandlariYansit(fx); // kaydırıcıları ön ayara göre güncelle
+            }
+            @Override public void onNothingSelected(AdapterView<?> a) { }
+        });
+        root.addView(eqSpin);
+
         final short[] rng = fx.range();
         final short min = rng[0], max = rng[1];
         short n = fx.bands();
+        bandSb = new SeekBar[n];
         for (short i = 0; i < n; i++) {
             final short band = i;
             int hz = fx.centerFreq(i) / 1000;
             metin(hz + " Hz");
-            kaydirici(max - min, fx.getBand(i) - min, p -> fx.setBand(band, (short) (min + p)));
+            SeekBar sb = kaydirici(max - min, fx.getBand(i) - min, new Ayar() {
+                @Override public void uygula(int p) {
+                    fx.setBand(band, (short) (min + p));
+                    Ses.setEqPreset(EqActivity.this, -1);
+                    bandlariKaydet(fx);
+                    if (!kuruluyor) eqSpin.setSelection(0);
+                }
+            });
+            bandSb[i] = sb;
         }
 
-        /* ── BassBoost ── */
-        baslik("Dinamik bas");
-        if (fx.bassVar()) kaydirici(1000, 0, fx::setBass);
-        else metin("Bu cihaz BassBoost desteklemiyor.");
+        /* ── Clear Bass ── */
+        baslik("Clear Bass");
+        if (fx.bassVar()) kaydirici(1000, Ses.bass(this), new Ayar() {
+            @Override public void uygula(int p) { fx.setBass(p); Ses.setBass(EqActivity.this, p); }
+        });
+        else metin("Bu cihaz Clear Bass (BassBoost) desteklemiyor.");
 
-        /* ── Virtualizer (sanal surround) ── */
-        baslik("Sanal surround");
-        if (fx.virtVar()) kaydirici(1000, 0, fx::setVirtualizer);
-        else metin("Bu cihaz Virtualizer desteklemiyor.");
+        /* ── VPT (sanal surround) ── */
+        baslik("VPT (sanal surround)");
+        if (fx.virtVar()) {
+            final int[] guc = {0, 250, 500, 750, 1000};
+            final String[] mod = {"Kapalı", "Stüdyo", "Kulüp", "Salon", "Arena"};
+            Spinner vp = new Spinner(this);
+            vp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, mod));
+            vp.setSelection(enYakin(guc, Ses.virt(this)));
+            vp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> a, View v, int pos, long id) {
+                    if (kuruluyor) return;
+                    fx.setVirtualizer(guc[pos]);
+                    Ses.setVirt(EqActivity.this, guc[pos]);
+                }
+                @Override public void onNothingSelected(AdapterView<?> a) { }
+            });
+            root.addView(vp);
+        } else metin("Bu cihaz VPT (Virtualizer) desteklemiyor.");
 
-        /* ── LoudnessEnhancer ── */
-        baslik("Ses yükseltici");
-        kaydirici(2000, 0, fx::setLoudness); // 0..2000 mB
+        /* ── Dinamik normalizer ── */
+        baslik("Dinamik normalizer");
+        kaydirici(2000, Ses.loud(this), new Ayar() {
+            @Override public void uygula(int p) { fx.setLoudness(p); Ses.setLoud(EqActivity.this, p); }
+        });
 
-        /* ── PresetReverb (yankı) ── */
+        /* ── Yankı ── */
         baslik("Yankı");
         Spinner sp = new Spinner(this);
         String[] presetler = {"Kapalı", "Küçük oda", "Orta oda", "Büyük oda", "Orta salon", "Büyük salon", "Plaka"};
         sp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, presetler));
+        sp.setSelection(Math.max(0, Math.min(presetler.length - 1, Ses.reverb(this))));
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> a, View v, int pos, long id) { fx.setReverb((short) pos); }
+            @Override public void onItemSelected(AdapterView<?> a, View v, int pos, long id) {
+                if (kuruluyor) return;
+                fx.setReverb((short) pos);
+                Ses.setReverb(EqActivity.this, pos);
+            }
             @Override public void onNothingSelected(AdapterView<?> a) { }
         });
         root.addView(sp);
 
         metin("");
-        TextView not = metin("Not: Efektler cihazın donanım ses motorunu (android.media.audiofx) kullanır; başka uygulamalardaki \"ses geliştirici\" ile çakışabilir.");
+        TextView not = metin("Not: Efektler cihazın donanım ses motorunu (android.media.audiofx) kullanır; başka uygulamalardaki \"ses geliştirici\" ile çakışabilir. DSEE HX / Clear Phase gibi Sony'ye özel işlemler donanım API'siyle birebir sağlanamaz; buradaki Clear Bass, VPT ve ClearAudio+ en yakın karşılıklardır.");
         not.setTextColor(Color.GRAY);
+
+        kuruluyor = false;
+    }
+
+    /* ── ClearAudio+ / düzleştir ── */
+    private void clearAudioUygula(Effects fx) {
+        short[] rng = fx.range();
+        short max = rng[1];
+        short n = fx.bands();
+        for (short i = 0; i < n; i++) {
+            float pos = n <= 1 ? 0f : (i / (float) (n - 1));
+            float edge = Math.abs(pos - 0.5f) * 2f;          // 0 orta, 1 uçlar
+            fx.setBand(i, (short) (edge * max * 0.6f));        // gülümseme eğrisi
+        }
+        bandlariKaydet(fx);
+        Ses.setEqPreset(this, -1);
+        fx.setBass(600); Ses.setBass(this, 600);
+        fx.setVirtualizer(350); Ses.setVirt(this, 350);
+    }
+
+    private void duzle(Effects fx) {
+        short n = fx.bands();
+        for (short i = 0; i < n; i++) fx.setBand(i, (short) 0);
+        bandlariKaydet(fx);
+        Ses.setEqPreset(this, -1);
+        fx.setBass(0); Ses.setBass(this, 0);
+        fx.setVirtualizer(0); Ses.setVirt(this, 0);
+    }
+
+    private void bandlariKaydet(Effects fx) {
+        short n = fx.bands();
+        short[] v = new short[n];
+        for (short i = 0; i < n; i++) v[i] = fx.getBand(i);
+        Ses.bandDiziYaz(this, v);
+    }
+
+    private void bandlariYansit(Effects fx) {
+        if (bandSb == null) return;
+        short[] rng = fx.range();
+        short min = rng[0];
+        boolean onceki = kuruluyor;
+        kuruluyor = true;
+        for (int i = 0; i < bandSb.length; i++) {
+            if (bandSb[i] != null) bandSb[i].setProgress(fx.getBand((short) i) - min);
+        }
+        kuruluyor = onceki;
+    }
+
+    private int enYakin(int[] dizi, int deger) {
+        int en = 0, fark = Integer.MAX_VALUE;
+        for (int i = 0; i < dizi.length; i++) {
+            int d = Math.abs(dizi[i] - deger);
+            if (d < fark) { fark = d; en = i; }
+        }
+        return en;
     }
 
     /* ── küçük yardımcılar ── */
@@ -113,7 +252,7 @@ public class EqActivity extends AppCompatActivity {
         TextView tv = new TextView(this);
         tv.setText(t);
         tv.setTextSize(15);
-        tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
+        tv.setTypeface(tv.getTypeface(), Typeface.BOLD);
         tv.setAllCaps(true);
         tv.setTextColor(getResources().getColor(R.color.wk_accent));
         tv.setPadding(0, dp(20), 0, dp(4));
@@ -128,7 +267,7 @@ public class EqActivity extends AppCompatActivity {
         return tv;
     }
 
-    private void kaydirici(int max, int deger, final Ayar a) {
+    private SeekBar kaydirici(int max, int deger, final Ayar a) {
         SeekBar sb = new SeekBar(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -142,6 +281,7 @@ public class EqActivity extends AppCompatActivity {
             @Override public void onStopTrackingTouch(SeekBar s) { }
         });
         root.addView(sb);
+        return sb;
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

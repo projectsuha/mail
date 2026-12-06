@@ -53,4 +53,6 @@
     <string name="calma_sirasi">Çalma sırası</string>
     <string name="siradan_cikar">Sıradan çıkar</string>
     <string name="sira_bos">Çalma sırası boş.</string>
+    <string name="gorsellestirici">Görselleştirici</string>
+    <string name="viz_yok">Bu cihazda görselleştirici kullanılamıyor.</string>
 </resources>

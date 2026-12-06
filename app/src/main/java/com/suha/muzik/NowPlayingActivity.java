@@ -27,7 +27,7 @@ public class NowPlayingActivity extends AppCompatActivity implements PlaybackSer
     private ImageView cover;
     private TextView title, artist, cur, dur;
     private SeekBar seek;
-    private ImageButton bPlay, bPrev, bNext, bShuffle, bRepeat, bFav, bSleep, bBack, bQueue;
+    private ImageButton bPlay, bPrev, bNext, bShuffle, bRepeat, bFav, bSleep, bBack, bQueue, bViz;
     private Button bStudyo;
 
     private boolean kullaniciSuruyor = false;
@@ -81,6 +81,7 @@ public class NowPlayingActivity extends AppCompatActivity implements PlaybackSer
         bSleep = findViewById(R.id.npSleep);
         bBack = findViewById(R.id.npBack);
         bQueue = findViewById(R.id.npQueue);
+        bViz = findViewById(R.id.npViz);
         bStudyo = findViewById(R.id.npStudyo);
 
         bBack.setColorFilter(renkBeyaz);
@@ -88,6 +89,7 @@ public class NowPlayingActivity extends AppCompatActivity implements PlaybackSer
         bNext.setColorFilter(renkBeyaz);
         bPlay.setColorFilter(renkBeyaz);
         bQueue.setColorFilter(renkBeyaz);
+        bViz.setColorFilter(renkBeyaz);
 
         bBack.setOnClickListener(v -> finish());
         bPlay.setOnClickListener(v -> { if (bound) svc.togglePlay(); });
@@ -98,6 +100,7 @@ public class NowPlayingActivity extends AppCompatActivity implements PlaybackSer
         bFav.setOnClickListener(v -> favori());
         bSleep.setOnClickListener(v -> uykuMenu());
         bQueue.setOnClickListener(v -> startActivity(new Intent(this, QueueActivity.class)));
+        bViz.setOnClickListener(v -> startActivity(new Intent(this, VisualizerActivity.class)));
         bStudyo.setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
 
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {

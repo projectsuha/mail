@@ -128,6 +128,7 @@ public class PlaybackService extends Service
     public int position() { try { return mp != null && hazir ? mp.getCurrentPosition() : 0; } catch (Throwable t) { return 0; } }
     public int duration() { try { return mp != null && hazir ? mp.getDuration() : 0; } catch (Throwable t) { return 0; } }
     public Effects getEffects() { return effects; }
+    public int getAudioSessionId() { try { return mp != null ? mp.getAudioSessionId() : 0; } catch (Throwable t) { return 0; } }
 
     public void setQueue(List<Song> songs, int start) {
         queue.clear();
@@ -188,7 +189,10 @@ public class PlaybackService extends Service
     @Override public void onPrepared(MediaPlayer m) {
         hazir = true;
         if (effects == null) {
-            try { effects = new Effects(mp.getAudioSessionId()); } catch (Throwable ignored) {}
+            try {
+                effects = new Effects(mp.getAudioSessionId());
+                Ses.uygula(getApplicationContext(), effects); // kayıtlı Stüdyo ayarlarını geri yükle
+            } catch (Throwable ignored) {}
         }
         if (requestFocus()) { mp.start(); registerNoisy(); }
         kapakYukle();

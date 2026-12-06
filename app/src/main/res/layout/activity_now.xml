@@ -212,6 +212,15 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <ImageButton
+            android:id="@+id/npViz"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginRight="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/gorsellestirici"
+            app:srcCompat="@drawable/ic_viz" />
+
         <Button
             android:id="@+id/npStudyo"
             style="?android:attr/buttonBarButtonStyle"

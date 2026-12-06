@@ -36,6 +36,11 @@
             android:exported="false"
             android:label="@string/studyo" />
 
+        <activity
+            android:name=".VisualizerActivity"
+            android:exported="false"
+            android:label="@string/gorsellestirici" />
+
         <service
             android:name=".PlaybackService"
             android:exported="false">
