@@ -7,6 +7,10 @@
         android:title="@string/ara"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_new_playlist"
+        android:title="@string/yeni_liste_menu"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_shuffle_all"
         android:title="@string/karisik_tumu"
         app:showAsAction="never" />

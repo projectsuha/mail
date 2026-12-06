@@ -19,13 +19,20 @@ public class SongAdapter extends ArrayAdapter<Song> {
     private final LayoutInflater inf;
     private final int px;
     private final Bitmap ph;
+    private final int renkNormal, renkAkt;
+    private long calanId = -1;
 
     public SongAdapter(Context c, List<Song> songs) {
         super(c, 0, songs);
         inf = LayoutInflater.from(c);
         px = Math.round(56 * c.getResources().getDisplayMetrics().density);
         ph = AlbumArt.placeholder(c);
+        renkNormal = c.getResources().getColor(R.color.wk_text);
+        renkAkt = c.getResources().getColor(R.color.wk_accent);
     }
+
+    /** Verilen kimlikteki şarkıyı turuncu vurgular (çalma sırası ekranı). */
+    public void setCalan(long id) { calanId = id; notifyDataSetChanged(); }
 
     static class VH { ImageView cover; TextView title, artist; }
 
@@ -48,6 +55,7 @@ public class SongAdapter extends ArrayAdapter<Song> {
         if (s == null) return convertView;
 
         vh.title.setText(s.title);
+        vh.title.setTextColor(s.id == calanId ? renkAkt : renkNormal);
         String ar = (s.artist == null || s.artist.isEmpty() || "<unknown>".equals(s.artist)) ? "Bilinmeyen sanatçı" : s.artist;
         vh.artist.setText(ar);
 

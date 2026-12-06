@@ -32,4 +32,25 @@
     <string name="tab_favoriler">Favoriler</string>
     <string name="bos_favori">Henüz favori şarkı yok. Oynatıcıda ♥ ile ekleyin.</string>
     <string name="bos_sonuc">Sonuç bulunamadı.</string>
+    <string name="bos_liste">Henüz çalma listesi yok. Menüden \"Yeni çalma listesi\" ile oluşturun.</string>
+    <!-- çalma listeleri -->
+    <string name="fav_ekle2">Favorilere ekle</string>
+    <string name="fav_cikar2">Favorilerden çıkar</string>
+    <string name="listeye_ekle">Çalma listesine ekle</string>
+    <string name="listeden_cikar">Listeden çıkar</string>
+    <string name="siraya_eklendi">Sıraya eklendi</string>
+    <string name="listeden_cikti">Listeden çıkarıldı</string>
+    <string name="liste_sil">Listeyi sil</string>
+    <string name="liste_silindi">Liste silindi</string>
+    <string name="yeni_liste">Yeni liste…</string>
+    <string name="yeni_liste_menu">Yeni çalma listesi</string>
+    <string name="liste_adi">Liste adı</string>
+    <string name="olustur">Oluştur</string>
+    <string name="vazgec">Vazgeç</string>
+    <string name="liste_eklendi">Listeye eklendi</string>
+    <string name="liste_olustu">Liste oluşturuldu</string>
+    <!-- çalma sırası -->
+    <string name="calma_sirasi">Çalma sırası</string>
+    <string name="siradan_cikar">Sıradan çıkar</string>
+    <string name="sira_bos">Çalma sırası boş.</string>
 </resources>

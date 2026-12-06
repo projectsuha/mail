@@ -27,6 +27,11 @@
             android:label="@string/simdi_caliyor" />
 
         <activity
+            android:name=".QueueActivity"
+            android:exported="false"
+            android:label="@string/calma_sirasi" />
+
+        <activity
             android:name=".EqActivity"
             android:exported="false"
             android:label="@string/studyo" />

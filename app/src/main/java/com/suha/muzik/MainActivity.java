@@ -29,6 +29,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -48,17 +49,20 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     private boolean bound = false;
 
     private final List<Song> allSongs = new ArrayList<>();
+    private final Map<Long, Song> byId = new java.util.HashMap<>();
     private List<Song> gosterilen = null;      // ekranda şarkı listesi varsa bu dolu (grup modunda null)
     private List<Song> drillSongs = null;      // bir gruba inildiğinde o grubun şarkıları
+    private String drillPlaylist = null;       // inilen grup bir çalma listesiyse adı
 
     private int tab = 0;
     private boolean drilled = false;
     private boolean arama = false;
 
+    private static final int TAB_LISTE = 4, TAB_FAVORI = 5;
     private final String[] TABLAR = {
-            "Şarkılar", "Albümler", "Sanatçılar", "Klasörler", "Favoriler"
+            "Şarkılar", "Albümler", "Sanatçılar", "Klasörler", "Listelerim", "Favoriler"
     };
-    private final TextView[] tabViews = new TextView[5];
+    private final TextView[] tabViews = new TextView[6];
 
     private ListView list;
     private HorizontalScrollView tabScroll;
@@ -99,9 +103,10 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         findViewById(R.id.barEq).setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
         bar.setOnClickListener(v -> { if (bound && svc.current() != null) acNowPlaying(); });
 
-        drillBar.setOnClickListener(v -> { drilled = false; render(); });
+        drillBar.setOnClickListener(v -> { drilled = false; drillPlaylist = null; render(); });
 
         list.setOnItemClickListener((p, v, pos, id) -> onItem(pos));
+        list.setOnItemLongClickListener((p, v, pos, id) -> { onUzunBas(pos); return true; });
 
         kurTablar();
         kurArama();
@@ -129,13 +134,14 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     @Override public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
         if (id == R.id.action_search) { aramaAcKapa(); return true; }
+        if (id == R.id.action_new_playlist) { yeniListeDialog(null); return true; }
         if (id == R.id.action_shuffle_all) { karisikTumu(); return true; }
         return super.onOptionsItemSelected(item);
     }
 
     @Override public void onBackPressed() {
         if (arama) { aramaKapat(); return; }
-        if (drilled) { drilled = false; render(); return; }
+        if (drilled) { drilled = false; drillPlaylist = null; render(); return; }
         super.onBackPressed();
     }
 
@@ -159,6 +165,8 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     private void yukle() {
         allSongs.clear();
         allSongs.addAll(SongStore.tara(this));
+        byId.clear();
+        for (Song s : allSongs) byId.put(s.id, s);
         if (allSongs.isEmpty()) Toast.makeText(this, R.string.muzik_yok, Toast.LENGTH_LONG).show();
         render();
     }
@@ -182,6 +190,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         if (arama) aramaKapat();
         tab = i;
         drilled = false;
+        drillPlaylist = null;
         stilTablar();
         render();
     }
@@ -251,10 +260,11 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         }
         drillBar.setVisibility(View.GONE);
         switch (tab) {
-            case 1: setGroups(gruplarAlbum()); break;
-            case 2: setGroups(gruplarSanatci()); break;
-            case 3: setGroups(gruplarKlasor()); break;
-            case 4: setSongs(favoriler(), getString(R.string.bos_favori)); break;
+            case 1: setGroups(gruplarAlbum(), getString(R.string.muzik_yok)); break;
+            case 2: setGroups(gruplarSanatci(), getString(R.string.muzik_yok)); break;
+            case 3: setGroups(gruplarKlasor(), getString(R.string.muzik_yok)); break;
+            case TAB_LISTE: setGroups(gruplarListe(), getString(R.string.bos_liste)); break;
+            case TAB_FAVORI: setSongs(favoriler(), getString(R.string.bos_favori)); break;
             default: setSongs(allSongs, null); break;
         }
     }
@@ -265,10 +275,10 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         bosDurum(s.isEmpty(), bosMetin);
     }
 
-    private void setGroups(List<Grup> g) {
+    private void setGroups(List<Grup> g, String bosMetin) {
         gosterilen = null;
         list.setAdapter(new GroupAdapter(this, g));
-        bosDurum(g.isEmpty(), getString(R.string.muzik_yok));
+        bosDurum(g.isEmpty(), bosMetin);
     }
 
     private void bosDurum(boolean bos, String metin) {
@@ -287,6 +297,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
             if (g == null) return;
             drilled = true;
             drillSongs = g.sarkilar;
+            drillPlaylist = (tab == TAB_LISTE && !arama) ? g.ad : null;
             drillBar.setText("‹   " + g.ad);
             render();
         } else {
@@ -362,6 +373,125 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         List<Song> r = new ArrayList<>();
         for (Song s : allSongs) if (ids.contains(String.valueOf(s.id))) r.add(s);
         return r;
+    }
+
+    private List<Grup> gruplarListe() {
+        List<Grup> r = new ArrayList<>();
+        for (String ad : Playlists.adlar(this)) {
+            List<Song> ss = listeSarkilari(ad);
+            Grup g = new Grup(ad, ss.size() + " şarkı", ss.isEmpty() ? -1 : ss.get(0).albumId);
+            g.sarkilar.addAll(ss);
+            r.add(g);
+        }
+        return r;
+    }
+
+    private List<Song> listeSarkilari(String ad) {
+        List<Song> r = new ArrayList<>();
+        for (Long id : Playlists.ids(this, ad)) { Song s = byId.get(id); if (s != null) r.add(s); }
+        return r;
+    }
+
+    /* ── uzun basma menüleri ── */
+    private void onUzunBas(int pos) {
+        Adapter ad = list.getAdapter();
+        if (ad instanceof GroupAdapter) {
+            if (tab == TAB_LISTE && !arama && !drilled) {
+                Grup g = ((GroupAdapter) ad).getItem(pos);
+                if (g != null) listeMenu(g.ad);
+            }
+            return;
+        }
+        if (gosterilen == null || pos < 0 || pos >= gosterilen.size()) return;
+        sarkiMenu(gosterilen.get(pos), pos);
+    }
+
+    private void sarkiMenu(final Song s, final int pos) {
+        boolean fav = Fav.has(this, s.id);
+        final List<String> met = new ArrayList<>();
+        final List<Integer> kod = new ArrayList<>();
+        met.add("Çal"); kod.add(0);
+        met.add("Sıraya ekle"); kod.add(1);
+        met.add(fav ? getString(R.string.fav_cikar2) : getString(R.string.fav_ekle2)); kod.add(2);
+        met.add(getString(R.string.listeye_ekle)); kod.add(3);
+        if (drillPlaylist != null) { met.add(getString(R.string.listeden_cikar)); kod.add(4); }
+        new AlertDialog.Builder(this)
+                .setTitle(s.title)
+                .setItems(met.toArray(new String[0]), (d, w) -> {
+                    switch (kod.get(w)) {
+                        case 0: if (bound) { svc.setQueue(gosterilen, pos); acNowPlaying(); } break;
+                        case 1: if (bound) { svc.kuyrugaEkle(s); Toast.makeText(this, R.string.siraya_eklendi, Toast.LENGTH_SHORT).show(); } break;
+                        case 2:
+                            Fav.toggle(this, s.id);
+                            if (tab == TAB_FAVORI && !drilled) render();
+                            break;
+                        case 3: listeyeEkleDialog(s); break;
+                        case 4:
+                            if (drillPlaylist != null) {
+                                Playlists.cikar(this, drillPlaylist, s.id);
+                                drillSongs = listeSarkilari(drillPlaylist);
+                                Toast.makeText(this, R.string.listeden_cikti, Toast.LENGTH_SHORT).show();
+                                render();
+                            }
+                            break;
+                    }
+                })
+                .show();
+    }
+
+    private void listeMenu(final String ad) {
+        new AlertDialog.Builder(this)
+                .setTitle(ad)
+                .setItems(new String[]{getString(R.string.liste_sil)}, (d, w) -> {
+                    Playlists.sil(this, ad);
+                    Toast.makeText(this, R.string.liste_silindi, Toast.LENGTH_SHORT).show();
+                    render();
+                })
+                .show();
+    }
+
+    private void listeyeEkleDialog(final Song s) {
+        final List<String> adlar = Playlists.adlar(this);
+        final String[] items = new String[adlar.size() + 1];
+        items[0] = getString(R.string.yeni_liste);
+        for (int i = 0; i < adlar.size(); i++) items[i + 1] = adlar.get(i);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.listeye_ekle)
+                .setItems(items, (d, w) -> {
+                    if (w == 0) yeniListeDialog(s);
+                    else {
+                        Playlists.ekle(this, adlar.get(w - 1), s.id);
+                        Toast.makeText(this, R.string.liste_eklendi, Toast.LENGTH_SHORT).show();
+                        if (tab == TAB_LISTE) render();
+                    }
+                })
+                .show();
+    }
+
+    private void yeniListeDialog(final Song s) {
+        final EditText e = new EditText(this);
+        e.setHint(R.string.liste_adi);
+        e.setSingleLine(true);
+        e.setTextColor(getResources().getColor(R.color.wk_text));
+        int pad = dp(16);
+        e.setPadding(pad, dp(8), pad, dp(8));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.yeni_liste)
+                .setView(e)
+                .setPositiveButton(R.string.olustur, (d, w) -> {
+                    String ad = e.getText().toString().trim();
+                    if (ad.isEmpty()) return;
+                    Playlists.olustur(this, ad);
+                    if (s != null) {
+                        Playlists.ekle(this, ad, s.id);
+                        Toast.makeText(this, R.string.liste_eklendi, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, R.string.liste_olustu, Toast.LENGTH_SHORT).show();
+                    }
+                    if (tab == TAB_LISTE) render();
+                })
+                .setNegativeButton(R.string.vazgec, null)
+                .show();
     }
 
     private String ad(String v, String bos) {

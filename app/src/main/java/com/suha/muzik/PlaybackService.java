@@ -136,6 +136,33 @@ public class PlaybackService extends Service
         playIndex(start);
     }
 
+    /** Şarkıyı sıranın sonuna ekler; hiçbir şey çalmıyorsa onu çalar. */
+    public void kuyrugaEkle(Song s) {
+        queue.add(s);
+        if (index < 0) playIndex(queue.size() - 1);
+        else notifyUi();
+    }
+
+    /** Sıradaki bir şarkıyı kaldırır; çalan kaldırılırsa sonrakine geçer. */
+    public void kuyruktanCikar(int i) {
+        if (i < 0 || i >= queue.size()) return;
+        boolean calan = (i == index);
+        queue.remove(i);
+        gecmis.clear();
+        if (queue.isEmpty()) {
+            index = -1; hazir = false;
+            if (mp != null) try { mp.reset(); } catch (Throwable ignored) {}
+            updateSession(); bildirim(); notifyUi();
+            return;
+        }
+        if (calan) {
+            playIndex(Math.min(i, queue.size() - 1));
+        } else {
+            if (i < index) index--;
+            notifyUi();
+        }
+    }
+
     public void playIndex(int i) {
         if (i < 0 || i >= queue.size()) return;
         index = i;

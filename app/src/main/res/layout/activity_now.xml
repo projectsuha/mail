@@ -36,6 +36,14 @@
             android:textAllCaps="true" />
 
         <ImageButton
+            android:id="@+id/npQueue"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@string/calma_sirasi"
+            app:srcCompat="@drawable/ic_queue" />
+
+        <ImageButton
             android:id="@+id/npSleep"
             android:layout_width="48dp"
             android:layout_height="48dp"
