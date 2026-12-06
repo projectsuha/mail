@@ -29,7 +29,8 @@ public class SongStore {
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
                 MediaStore.Audio.Media.DATA,
-                MediaStore.Audio.Media.DURATION
+                MediaStore.Audio.Media.DURATION,
+                MediaStore.Audio.Media.DATE_ADDED
         };
         String sel = MediaStore.Audio.Media.IS_MUSIC + "!=0";
         Cursor cur = null;
@@ -45,10 +46,11 @@ public class SongStore {
                 int iAl = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM);
                 int iD = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA);
                 int iDur = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
+                int iAdd = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED);
                 while (cur.moveToNext()) {
                     list.add(new Song(
                             cur.getLong(iId), cur.getLong(iAlb), cur.getString(iT), cur.getString(iAr),
-                            cur.getString(iAl), cur.getString(iD), cur.getLong(iDur)));
+                            cur.getString(iAl), cur.getString(iD), cur.getLong(iDur), cur.getLong(iAdd)));
                 }
             }
         } catch (Exception ignored) {

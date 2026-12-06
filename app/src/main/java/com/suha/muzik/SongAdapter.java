@@ -7,20 +7,26 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.ImageView;
+import android.widget.SectionIndexer;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** Şarkı listesi: kapak + ad + sanatçı. Kapak arka planda yüklenir (AlbumArt). */
-public class SongAdapter extends ArrayAdapter<Song> {
+/** Şarkı listesi: kapak + ad + sanatçı. Kapak arka planda yüklenir; A-Z hızlı kaydırma (SectionIndexer). */
+public class SongAdapter extends ArrayAdapter<Song> implements SectionIndexer {
 
     private final LayoutInflater inf;
     private final int px;
     private final Bitmap ph;
     private final int renkNormal, renkAkt;
     private long calanId = -1;
+
+    private String[] bolumAd;
+    private Integer[] bolumPos;
 
     public SongAdapter(Context c, List<Song> songs) {
         super(c, 0, songs);
@@ -29,6 +35,41 @@ public class SongAdapter extends ArrayAdapter<Song> {
         ph = AlbumArt.placeholder(c);
         renkNormal = c.getResources().getColor(R.color.wk_text);
         renkAkt = c.getResources().getColor(R.color.wk_accent);
+        indexKur();
+    }
+
+    private void indexKur() {
+        List<String> ad = new ArrayList<>();
+        List<Integer> pos = new ArrayList<>();
+        String son = null;
+        for (int i = 0; i < getCount(); i++) {
+            Song s = getItem(i);
+            String h = harf(s == null ? "" : s.title);
+            if (!h.equals(son)) { ad.add(h); pos.add(i); son = h; }
+        }
+        bolumAd = ad.toArray(new String[0]);
+        bolumPos = pos.toArray(new Integer[0]);
+    }
+
+    private String harf(String t) {
+        if (t == null || t.isEmpty()) return "#";
+        char c = Character.toUpperCase(t.charAt(0));
+        return Character.isLetter(c) ? String.valueOf(c) : "#";
+    }
+
+    @Override public Object[] getSections() { return bolumAd != null ? bolumAd : new String[0]; }
+
+    @Override public int getPositionForSection(int i) {
+        if (bolumPos == null || bolumPos.length == 0) return 0;
+        if (i < 0) i = 0;
+        if (i >= bolumPos.length) i = bolumPos.length - 1;
+        return bolumPos[i];
+    }
+
+    @Override public int getSectionForPosition(int pos) {
+        if (bolumPos == null) return 0;
+        for (int i = bolumPos.length - 1; i >= 0; i--) if (pos >= bolumPos[i]) return i;
+        return 0;
     }
 
     /** Verilen kimlikteki şarkıyı turuncu vurgular (çalma sırası ekranı). */

@@ -55,4 +55,7 @@
     <string name="sira_bos">Çalma sırası boş.</string>
     <string name="gorsellestirici">Görselleştirici</string>
     <string name="viz_yok">Bu cihazda görselleştirici kullanılamıyor.</string>
+    <string name="sirala">Sırala</string>
+    <string name="albume_git">Albüme git</string>
+    <string name="sanatciya_git">Sanatçıya git</string>
 </resources>

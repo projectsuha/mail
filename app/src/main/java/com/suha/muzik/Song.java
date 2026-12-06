@@ -10,8 +10,9 @@ public class Song {
     public final long albumId;
     public final String title, artist, album, data;
     public final long duration;
+    public final long added; // MediaStore DATE_ADDED (saniye)
 
-    public Song(long id, long albumId, String title, String artist, String album, String data, long duration) {
+    public Song(long id, long albumId, String title, String artist, String album, String data, long duration, long added) {
         this.id = id;
         this.albumId = albumId;
         this.title = title != null ? title : "Adsız";
@@ -19,6 +20,7 @@ public class Song {
         this.album = album;
         this.data = data;
         this.duration = duration;
+        this.added = added;
     }
 
     public Uri uri() {

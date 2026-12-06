@@ -21,6 +21,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Adapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.GridView;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -57,6 +58,8 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     private int tab = 0;
     private boolean drilled = false;
     private boolean arama = false;
+    private int sira = 0;          // 0 ad, 1 sanatçı, 2 tarih
+    private boolean artan = true;  // sıralama yönü
 
     private static final int TAB_LISTE = 4, TAB_FAVORI = 5;
     private final String[] TABLAR = {
@@ -65,6 +68,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     private final TextView[] tabViews = new TextView[6];
 
     private ListView list;
+    private GridView grid;
     private HorizontalScrollView tabScroll;
     private LinearLayout tabBar;
     private EditText searchBox;
@@ -88,6 +92,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         super.onCreate(s);
         setContentView(R.layout.activity_main);
         list = findViewById(R.id.list);
+        grid = findViewById(R.id.grid);
         tabScroll = findViewById(R.id.tabScroll);
         tabBar = findViewById(R.id.tabBar);
         searchBox = findViewById(R.id.searchBox);
@@ -107,6 +112,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
 
         list.setOnItemClickListener((p, v, pos, id) -> onItem(pos));
         list.setOnItemLongClickListener((p, v, pos, id) -> { onUzunBas(pos); return true; });
+        grid.setOnItemClickListener((p, v, pos, id) -> onGridItem(pos));
 
         kurTablar();
         kurArama();
@@ -134,6 +140,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     @Override public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
         if (id == R.id.action_search) { aramaAcKapa(); return true; }
+        if (id == R.id.action_sort) { siralaMenu(); return true; }
         if (id == R.id.action_new_playlist) { yeniListeDialog(null); return true; }
         if (id == R.id.action_shuffle_all) { karisikTumu(); return true; }
         return super.onOptionsItemSelected(item);
@@ -167,6 +174,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         allSongs.addAll(SongStore.tara(this));
         byId.clear();
         for (Song s : allSongs) byId.put(s.id, s);
+        siralaDizi();
         if (allSongs.isEmpty()) Toast.makeText(this, R.string.muzik_yok, Toast.LENGTH_LONG).show();
         render();
     }
@@ -260,7 +268,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         }
         drillBar.setVisibility(View.GONE);
         switch (tab) {
-            case 1: setGroups(gruplarAlbum(), getString(R.string.muzik_yok)); break;
+            case 1: setGrid(gruplarAlbum()); break;
             case 2: setGroups(gruplarSanatci(), getString(R.string.muzik_yok)); break;
             case 3: setGroups(gruplarKlasor(), getString(R.string.muzik_yok)); break;
             case TAB_LISTE: setGroups(gruplarListe(), getString(R.string.bos_liste)); break;
@@ -269,16 +277,44 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         }
     }
 
+    private void gorunum(boolean gridMi) {
+        grid.setVisibility(gridMi ? View.VISIBLE : View.GONE);
+        list.setVisibility(gridMi ? View.GONE : View.VISIBLE);
+    }
+
     private void setSongs(List<Song> s, String bosMetin) {
         gosterilen = s;
+        gorunum(false);
+        list.setFastScrollEnabled(s.size() > 20);
         list.setAdapter(new SongAdapter(this, s));
         bosDurum(s.isEmpty(), bosMetin);
     }
 
     private void setGroups(List<Grup> g, String bosMetin) {
         gosterilen = null;
+        gorunum(false);
+        list.setFastScrollEnabled(false);
         list.setAdapter(new GroupAdapter(this, g));
         bosDurum(g.isEmpty(), bosMetin);
+    }
+
+    private void setGrid(List<Grup> g) {
+        gosterilen = null;
+        gorunum(true);
+        grid.setAdapter(new GridAdapter(this, g));
+        bosDurum(g.isEmpty(), getString(R.string.muzik_yok));
+    }
+
+    private void onGridItem(int pos) {
+        GridAdapter ad = (GridAdapter) grid.getAdapter();
+        if (ad == null) return;
+        Grup g = ad.getItem(pos);
+        if (g == null) return;
+        drilled = true;
+        drillSongs = g.sarkilar;
+        drillPlaylist = null;
+        drillBar.setText("‹   " + g.ad);
+        render();
     }
 
     private void bosDurum(boolean bos, String metin) {
@@ -414,6 +450,8 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         met.add("Sıraya ekle"); kod.add(1);
         met.add(fav ? getString(R.string.fav_cikar2) : getString(R.string.fav_ekle2)); kod.add(2);
         met.add(getString(R.string.listeye_ekle)); kod.add(3);
+        met.add(getString(R.string.albume_git)); kod.add(5);
+        met.add(getString(R.string.sanatciya_git)); kod.add(6);
         if (drillPlaylist != null) { met.add(getString(R.string.listeden_cikar)); kod.add(4); }
         new AlertDialog.Builder(this)
                 .setTitle(s.title)
@@ -426,6 +464,8 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
                             if (tab == TAB_FAVORI && !drilled) render();
                             break;
                         case 3: listeyeEkleDialog(s); break;
+                        case 5: albumeGit(s); break;
+                        case 6: sanatciyaGit(s); break;
                         case 4:
                             if (drillPlaylist != null) {
                                 Playlists.cikar(this, drillPlaylist, s.id);
@@ -496,6 +536,73 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
 
     private String ad(String v, String bos) {
         return (v == null || v.isEmpty() || "<unknown>".equals(v)) ? bos : v;
+    }
+
+    /* ── sıralama ── */
+    private void siralaDizi() {
+        java.util.Comparator<Song> c;
+        if (sira == 1) {
+            c = new java.util.Comparator<Song>() {
+                @Override public int compare(Song a, Song b) {
+                    int x = ad(a.artist, "").compareToIgnoreCase(ad(b.artist, ""));
+                    return x != 0 ? x : a.title.compareToIgnoreCase(b.title);
+                }
+            };
+        } else if (sira == 2) {
+            c = new java.util.Comparator<Song>() {
+                @Override public int compare(Song a, Song b) { return Long.compare(a.added, b.added); }
+            };
+        } else {
+            c = new java.util.Comparator<Song>() {
+                @Override public int compare(Song a, Song b) { return a.title.compareToIgnoreCase(b.title); }
+            };
+        }
+        java.util.Collections.sort(allSongs, c);
+        if (!artan) java.util.Collections.reverse(allSongs);
+    }
+
+    private void siralaMenu() {
+        String[] items = {"Ad (A-Z)", "Sanatçı", "En yeni eklenen", "En eski eklenen"};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.sirala)
+                .setItems(items, (d, w) -> {
+                    switch (w) {
+                        case 1: sira = 1; artan = true; break;
+                        case 2: sira = 2; artan = false; break;
+                        case 3: sira = 2; artan = true; break;
+                        default: sira = 0; artan = true; break;
+                    }
+                    siralaDizi();
+                    drilled = false; drillPlaylist = null;
+                    render();
+                })
+                .show();
+    }
+
+    /* ── albüme / sanatçıya git ── */
+    private void albumeGit(Song s) {
+        if (arama) aramaKapat();
+        tab = 1; stilTablar();
+        for (Grup g : gruplarAlbum()) {
+            if (g.albumId == s.albumId) {
+                drilled = true; drillPlaylist = null; drillSongs = g.sarkilar;
+                drillBar.setText("‹   " + g.ad); render(); return;
+            }
+        }
+        drilled = false; render();
+    }
+
+    private void sanatciyaGit(Song s) {
+        if (arama) aramaKapat();
+        tab = 2; stilTablar();
+        String key = ad(s.artist, "Bilinmeyen sanatçı");
+        for (Grup g : gruplarSanatci()) {
+            if (g.ad.equals(key)) {
+                drilled = true; drillPlaylist = null; drillSongs = g.sarkilar;
+                drillBar.setText("‹   " + g.ad); render(); return;
+            }
+        }
+        drilled = false; render();
     }
 
     /* ── alt çubuk ── */
