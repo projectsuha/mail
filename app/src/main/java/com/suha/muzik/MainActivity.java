@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
@@ -45,6 +46,7 @@ import java.util.Set;
 public class MainActivity extends AppCompatActivity implements PlaybackService.Listener {
 
     private static final int IZIN = 7;
+    private static final int REQ_YEDEK = 11, REQ_GERI = 12;
 
     private PlaybackService svc;
     private boolean bound = false;
@@ -103,9 +105,15 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         barTitle = findViewById(R.id.barTitle);
         barPlay = findViewById(R.id.barPlay);
 
+        // Vurgu rengini koddan uygula (XML'deki statik turuncunun yerine seçili renk)
+        int ac = Tema.accent(this);
+        drillBar.setTextColor(ac);
+        Button eq = findViewById(R.id.barEq);
+        eq.setTextColor(ac);
+
         barPlay.setOnClickListener(v -> { if (bound) svc.togglePlay(); });
         findViewById(R.id.barNext).setOnClickListener(v -> { if (bound) svc.next(); });
-        findViewById(R.id.barEq).setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
+        eq.setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
         bar.setOnClickListener(v -> { if (bound && svc.current() != null) acNowPlaying(); });
 
         drillBar.setOnClickListener(v -> { drilled = false; drillPlaylist = null; render(); });
@@ -143,6 +151,9 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         if (id == R.id.action_sort) { siralaMenu(); return true; }
         if (id == R.id.action_new_playlist) { yeniListeDialog(null); return true; }
         if (id == R.id.action_shuffle_all) { karisikTumu(); return true; }
+        if (id == R.id.action_theme) { temaMenu(); return true; }
+        if (id == R.id.action_backup) { yedekle(); return true; }
+        if (id == R.id.action_restore) { geriYukle(); return true; }
         return super.onOptionsItemSelected(item);
     }
 
@@ -206,7 +217,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     private void stilTablar() {
         for (int i = 0; i < tabViews.length; i++) {
             boolean akt = (i == tab) && !arama;
-            tabViews[i].setTextColor(getResources().getColor(akt ? R.color.wk_accent : R.color.wk_text2));
+            tabViews[i].setTextColor(akt ? Tema.accent(this) : getResources().getColor(R.color.wk_text2));
             tabViews[i].setTypeface(null, akt ? Typeface.BOLD : Typeface.NORMAL);
         }
     }
@@ -333,7 +344,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
             if (g == null) return;
             drilled = true;
             drillSongs = g.sarkilar;
-            drillPlaylist = (tab == TAB_LISTE && !arama) ? g.ad : null;
+            drillPlaylist = (tab == TAB_LISTE && !arama && Playlists.varMi(this, g.ad)) ? g.ad : null;
             drillBar.setText("‹   " + g.ad);
             render();
         } else {
@@ -411,8 +422,24 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         return r;
     }
 
+    private static final String AKILLI_COK = "⭐  En çok çalınanlar";
+    private static final String AKILLI_SON = "🕒  Son çalınanlar";
+
     private List<Grup> gruplarListe() {
         List<Grup> r = new ArrayList<>();
+        // Akıllı listeler (otomatik) — en üstte
+        List<Song> cok = idlerdenSarki(Stats.enCok(this, 100));
+        if (!cok.isEmpty()) {
+            Grup g = new Grup(AKILLI_COK, cok.size() + " şarkı", cok.get(0).albumId);
+            g.sarkilar.addAll(cok);
+            r.add(g);
+        }
+        List<Song> son = idlerdenSarki(Stats.sonCalinan(this, 100));
+        if (!son.isEmpty()) {
+            Grup g = new Grup(AKILLI_SON, son.size() + " şarkı", son.get(0).albumId);
+            g.sarkilar.addAll(son);
+            r.add(g);
+        }
         for (String ad : Playlists.adlar(this)) {
             List<Song> ss = listeSarkilari(ad);
             Grup g = new Grup(ad, ss.size() + " şarkı", ss.isEmpty() ? -1 : ss.get(0).albumId);
@@ -423,8 +450,12 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     }
 
     private List<Song> listeSarkilari(String ad) {
+        return idlerdenSarki(Playlists.ids(this, ad));
+    }
+
+    private List<Song> idlerdenSarki(List<Long> ids) {
         List<Song> r = new ArrayList<>();
-        for (Long id : Playlists.ids(this, ad)) { Song s = byId.get(id); if (s != null) r.add(s); }
+        for (Long id : ids) { Song s = byId.get(id); if (s != null) r.add(s); }
         return r;
     }
 
@@ -434,7 +465,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         if (ad instanceof GroupAdapter) {
             if (tab == TAB_LISTE && !arama && !drilled) {
                 Grup g = ((GroupAdapter) ad).getItem(pos);
-                if (g != null) listeMenu(g.ad);
+                if (g != null && Playlists.varMi(this, g.ad)) listeMenu(g.ad);
             }
             return;
         }
@@ -603,6 +634,86 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
             }
         }
         drilled = false; render();
+    }
+
+    /* ── tema (vurgu rengi) ── */
+    private void temaMenu() {
+        int sec = Tema.secili(this);
+        String[] items = new String[Tema.ADLAR.length];
+        for (int i = 0; i < items.length; i++) items[i] = (i == sec ? "●  " : "○  ") + Tema.ADLAR[i];
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tema_rengi)
+                .setItems(items, (d, w) -> {
+                    Tema.set(this, w);
+                    recreate(); // yeni vurgu rengini uygula
+                })
+                .show();
+    }
+
+    /* ── yedekleme / geri yükleme (JSON, SAF) ── */
+    private void yedekle() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/json");
+        i.putExtra(Intent.EXTRA_TITLE, "suha_muzik_yedek.json");
+        try { startActivityForResult(i, REQ_YEDEK); }
+        catch (Throwable t) { Toast.makeText(this, R.string.yedek_hata, Toast.LENGTH_LONG).show(); }
+    }
+
+    private void geriYukle() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, REQ_GERI); }
+        catch (Throwable t) { Toast.makeText(this, R.string.yedek_hata, Toast.LENGTH_LONG).show(); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (req == REQ_YEDEK) yedekYaz(uri);
+        else if (req == REQ_GERI) yedekOku(uri);
+    }
+
+    private void yedekYaz(Uri uri) {
+        try {
+            org.json.JSONObject kok = new org.json.JSONObject();
+            kok.put("surum", 1);
+            org.json.JSONArray fav = new org.json.JSONArray();
+            for (String id : Fav.ids(this)) fav.put(id);
+            kok.put("favoriler", fav);
+            kok.put("listeler", Playlists.disaAktar(this));
+            java.io.OutputStream os = getContentResolver().openOutputStream(uri, "w");
+            if (os == null) throw new java.io.IOException();
+            os.write(kok.toString(2).getBytes("UTF-8"));
+            os.close();
+            Toast.makeText(this, R.string.yedek_alindi, Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, R.string.yedek_hata, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void yedekOku(Uri uri) {
+        try {
+            java.io.InputStream is = getContentResolver().openInputStream(uri);
+            if (is == null) throw new java.io.IOException();
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+            is.close();
+            org.json.JSONObject kok = new org.json.JSONObject(new String(bos.toByteArray(), "UTF-8"));
+            java.util.Set<String> fav = new java.util.HashSet<>();
+            org.json.JSONArray fa = kok.optJSONArray("favoriler");
+            if (fa != null) for (int i = 0; i < fa.length(); i++) fav.add(fa.optString(i));
+            Fav.yaz(this, fav);
+            Playlists.iceAktar(this, kok.optJSONObject("listeler"));
+            Toast.makeText(this, R.string.yedek_yuklendi, Toast.LENGTH_SHORT).show();
+            render();
+        } catch (Throwable t) {
+            Toast.makeText(this, R.string.yedek_gecersiz, Toast.LENGTH_LONG).show();
+        }
     }
 
     /* ── alt çubuk ── */

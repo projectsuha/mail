@@ -64,7 +64,7 @@ public class NowPlayingActivity extends AppCompatActivity implements PlaybackSer
         super.onCreate(s);
         setContentView(R.layout.activity_now);
 
-        renkAkt = getResources().getColor(R.color.wk_accent);
+        renkAkt = Tema.accent(this);
         renkPas = getResources().getColor(R.color.wk_text2);
         renkBeyaz = getResources().getColor(R.color.wk_text);
         kapakPx = getResources().getDisplayMetrics().widthPixels;

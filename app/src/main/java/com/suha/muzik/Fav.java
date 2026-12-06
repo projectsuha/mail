@@ -21,6 +21,12 @@ public class Fav {
         return ids(c).contains(String.valueOf(id));
     }
 
+    /** Yedekten geri yükleme: tüm favori kümesini değiştirir. */
+    public static void yaz(Context c, Set<String> ids) {
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .putStringSet(KEY, new HashSet<>(ids)).apply();
+    }
+
     /** Favoriyi aç/kapat; yeni durumu döndürür (true = artık favori). */
     public static boolean toggle(Context c, long id) {
         Set<String> s = ids(c);

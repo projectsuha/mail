@@ -21,7 +21,7 @@ public class VisualizerView extends View {
 
     public VisualizerView(Context c, AttributeSet a) {
         super(c, a);
-        renk = getResources().getColor(R.color.wk_accent);
+        renk = Tema.accent(c);
         paint.setColor(renk);
     }
 

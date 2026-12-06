@@ -85,4 +85,10 @@ public class Playlists {
         o.remove(ad);
         yaz(c, o);
     }
+
+    /** Dışa aktarma için tüm listeleri döndürür (ad → kimlik dizisi). */
+    public static JSONObject disaAktar(Context c) { return oku(c); }
+
+    /** Geri yükleme: tüm listeleri verilen JSON ile değiştirir. */
+    public static void iceAktar(Context c, JSONObject o) { if (o != null) yaz(c, o); }
 }

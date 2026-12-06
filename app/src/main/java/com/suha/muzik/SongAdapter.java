@@ -34,7 +34,7 @@ public class SongAdapter extends ArrayAdapter<Song> implements SectionIndexer {
         px = Math.round(56 * c.getResources().getDisplayMetrics().density);
         ph = AlbumArt.placeholder(c);
         renkNormal = c.getResources().getColor(R.color.wk_text);
-        renkAkt = c.getResources().getColor(R.color.wk_accent);
+        renkAkt = Tema.accent(c);
         indexKur();
     }
 

@@ -58,4 +58,12 @@
     <string name="sirala">Sırala</string>
     <string name="albume_git">Albüme git</string>
     <string name="sanatciya_git">Sanatçıya git</string>
+    <!-- tema / yedekleme -->
+    <string name="tema_rengi">Tema rengi</string>
+    <string name="yedek_al">Yedekle (dışa aktar)</string>
+    <string name="yedek_geri">Geri yükle (içe aktar)</string>
+    <string name="yedek_alindi">Yedek kaydedildi</string>
+    <string name="yedek_yuklendi">Yedek geri yüklendi</string>
+    <string name="yedek_gecersiz">Geçersiz yedek dosyası</string>
+    <string name="yedek_hata">İşlem yapılamadı</string>
 </resources>

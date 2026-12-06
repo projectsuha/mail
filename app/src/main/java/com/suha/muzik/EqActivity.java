@@ -254,7 +254,7 @@ public class EqActivity extends AppCompatActivity {
         tv.setTextSize(15);
         tv.setTypeface(tv.getTypeface(), Typeface.BOLD);
         tv.setAllCaps(true);
-        tv.setTextColor(getResources().getColor(R.color.wk_accent));
+        tv.setTextColor(Tema.accent(this));
         tv.setPadding(0, dp(20), 0, dp(4));
         root.addView(tv);
     }
