@@ -15,8 +15,29 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    // Sabit imza: keystore (CI'de secret'tan yazılır) VARSA debug+release aynı
+    // anahtarla imzalanır → güncellemeler üstüne kurulur, veri/ayar silinmez.
+    // Keystore yoksa (ör. secret eklenmemişse) varsayılan debug imzasına düşer; derleme kırılmaz.
+    def ksDosya = file("${rootDir}/suha.jks")
+    def ksVar = ksDosya.exists()
+
+    signingConfigs {
+        ortak {
+            if (ksVar) {
+                storeFile ksDosya
+                storePassword System.getenv("SUHA_STORE_PW") ?: ""
+                keyAlias System.getenv("SUHA_KEY_ALIAS") ?: "suha"
+                keyPassword System.getenv("SUHA_KEY_PW") ?: ""
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (ksVar) signingConfig signingConfigs.ortak
+        }
         release {
+            if (ksVar) signingConfig signingConfigs.ortak
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

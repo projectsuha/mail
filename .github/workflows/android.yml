@@ -21,7 +21,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Keystore'u hazirla (secret varsa)
+        env:
+          KS_B64: ${{ secrets.SUHA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > suha.jks
+            echo "Sabit keystore yazildi -> imzali derleme."
+          else
+            echo "SUHA_KEYSTORE_B64 secret yok -> varsayilan debug imzasi."
+          fi
       - name: Debug APK derle
+        env:
+          SUHA_STORE_PW: ${{ secrets.SUHA_STORE_PW }}
+          SUHA_KEY_PW: ${{ secrets.SUHA_KEY_PW }}
+          SUHA_KEY_ALIAS: ${{ secrets.SUHA_KEY_ALIAS }}
         run: gradle assembleDebug --no-daemon --stacktrace
       - name: APK'yi yukle (artifact)
         uses: actions/upload-artifact@v4

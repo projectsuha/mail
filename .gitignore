@@ -8,3 +8,8 @@
 .externalNativeBuild
 .cxx
 app/build/
+
+# imza anahtarı — ASLA commit edilmez (CI secret'tan üretir)
+suha.jks
+suha.jks.b64
+*.keystore
