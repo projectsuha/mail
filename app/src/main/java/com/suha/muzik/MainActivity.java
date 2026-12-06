@@ -59,8 +59,11 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         barPlay.setOnClickListener(v -> { if (bound) svc.togglePlay(); });
         findViewById(R.id.barNext).setOnClickListener(v -> { if (bound) svc.next(); });
         findViewById(R.id.barEq).setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
+        bar.setOnClickListener(v -> { if (bound && svc.current() != null) acNowPlaying(); });
 
-        list.setOnItemClickListener((p, v, pos, id) -> { if (bound) svc.setQueue(songs, pos); });
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            if (bound) { svc.setQueue(songs, pos); acNowPlaying(); }
+        });
 
         izinVeYukle();
     }
@@ -74,7 +77,11 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
 
     @Override protected void onStop() {
         super.onStop();
-        if (bound) { svc.setListener(null); unbindService(conn); bound = false; }
+        if (bound) { svc.clearListener(this); unbindService(conn); bound = false; }
+    }
+
+    private void acNowPlaying() {
+        startActivity(new Intent(this, NowPlayingActivity.class));
     }
 
     private void izinVeYukle() {

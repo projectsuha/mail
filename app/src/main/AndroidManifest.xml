@@ -22,6 +22,11 @@
         </activity>
 
         <activity
+            android:name=".NowPlayingActivity"
+            android:exported="false"
+            android:label="@string/simdi_caliyor" />
+
+        <activity
             android:name=".EqActivity"
             android:exported="false"
             android:label="@string/studyo" />

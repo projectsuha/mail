@@ -5,4 +5,21 @@
     <string name="izin_gerek">Müziği görmek için depolama izni gerekli.</string>
     <string name="muzik_yok">Cihazda müzik bulunamadı.</string>
     <string name="once_cal">Önce bir şarkı çal; ses efektleri çalma başlayınca kurulur.</string>
+    <string name="simdi_caliyor">Şimdi Çalıyor</string>
+    <string name="geri">Geri</string>
+    <string name="onceki">Önceki</string>
+    <string name="sonraki">Sonraki</string>
+    <string name="cal_duraklat">Çal / Duraklat</string>
+    <string name="karisik">Karışık</string>
+    <string name="tekrar">Tekrar</string>
+    <string name="favori">Favori</string>
+    <string name="uyku_zamanlayici">Uyku zamanlayıcı</string>
+    <string name="uyku_kapat">Kapat</string>
+    <string name="uyku_15">15 dakika</string>
+    <string name="uyku_30">30 dakika</string>
+    <string name="uyku_60">1 saat</string>
+    <string name="uyku_kuruldu">Uyku zamanlayıcı kuruldu</string>
+    <string name="uyku_iptal">Uyku zamanlayıcı kapatıldı</string>
+    <string name="fav_eklendi">Favorilere eklendi</string>
+    <string name="fav_cikarildi">Favorilerden çıkarıldı</string>
 </resources>

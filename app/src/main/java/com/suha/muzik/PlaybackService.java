@@ -14,7 +14,9 @@ import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Binder;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -24,6 +26,7 @@ import androidx.media.session.MediaButtonReceiver;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Oynatma çekirdeği: MediaPlayer + MediaSessionCompat (kilit ekranı, kulaklık düğmesi),
@@ -49,6 +52,16 @@ public class PlaybackService extends Service
     private Listener listener;
     private Bitmap art;
     private long artAlbum = -1;
+
+    // Walkman: karışık + tekrar + uyku zamanlayıcı
+    public static final int TEKRAR_YOK = 0, TEKRAR_TUMU = 1, TEKRAR_BIR = 2;
+    private int tekrar = TEKRAR_YOK;
+    private boolean karisik = false;
+    private final ArrayList<Integer> gecmis = new ArrayList<>(); // karışıkta "önceki" için
+    private final Random rnd = new Random();
+    private final Handler uiH = new Handler(Looper.getMainLooper());
+    private Runnable uykuR;
+    private long uykuAn = 0;
 
     public interface Listener { void onDegisti(); }
 
@@ -87,6 +100,27 @@ public class PlaybackService extends Service
 
     /* ── dış arayüz ── */
     public void setListener(Listener l) { listener = l; }
+    public void clearListener(Listener l) { if (listener == l) listener = null; }
+
+    /* ── karışık / tekrar ── */
+    public int getTekrar() { return tekrar; }
+    public void setTekrar(int m) { tekrar = (m % 3 + 3) % 3; notifyUi(); }
+    public void dongTekrar() { setTekrar(tekrar + 1); }
+    public boolean isKarisik() { return karisik; }
+    public void setKarisik(boolean k) { karisik = k; gecmis.clear(); notifyUi(); }
+    public void dongKarisik() { setKarisik(!karisik); }
+
+    /* ── uyku zamanlayıcı ── */
+    public void setUyku(int dakika) {
+        if (uykuR != null) { uiH.removeCallbacks(uykuR); uykuR = null; }
+        if (dakika <= 0) { uykuAn = 0; notifyUi(); return; }
+        final long ms = dakika * 60000L;
+        uykuAn = System.currentTimeMillis() + ms;
+        uykuR = new Runnable() { @Override public void run() { pause(); uykuR = null; uykuAn = 0; notifyUi(); } };
+        uiH.postDelayed(uykuR, ms);
+        notifyUi();
+    }
+    public long uykuKalan() { return uykuAn == 0 ? 0 : Math.max(0, uykuAn - System.currentTimeMillis()); }
     public List<Song> getQueue() { return queue; }
     public int getIndex() { return index; }
     public Song current() { return (index >= 0 && index < queue.size()) ? queue.get(index) : null; }
@@ -98,6 +132,7 @@ public class PlaybackService extends Service
     public void setQueue(List<Song> songs, int start) {
         queue.clear();
         queue.addAll(songs);
+        gecmis.clear();
         playIndex(start);
     }
 
@@ -155,7 +190,24 @@ public class PlaybackService extends Service
         return false; // onCompletion çağrılmaz; elle sonrakine geçelim
     }
 
-    @Override public void onCompletion(MediaPlayer m) { next(); }
+    @Override public void onCompletion(MediaPlayer m) { otoIlerle(); }
+
+    /** Şarkı bitince: tekrar-bir → aynısı, karışık → rastgele, yoksa sıradaki (tekrar-tümü → başa sar). */
+    private void otoIlerle() {
+        if (queue.isEmpty()) return;
+        if (tekrar == TEKRAR_BIR) { playIndex(index); return; }
+        if (karisik) { karisikSonraki(); return; }
+        if (index + 1 < queue.size()) playIndex(index + 1);
+        else if (tekrar == TEKRAR_TUMU) playIndex(0);
+        else { if (mp != null && hazir) mp.pause(); updateSession(); bildirim(); notifyUi(); }
+    }
+
+    private void karisikSonraki() {
+        if (queue.size() <= 1) { playIndex(index); return; }
+        if (index >= 0) gecmis.add(index);
+        int ni; do { ni = rnd.nextInt(queue.size()); } while (ni == index);
+        playIndex(ni);
+    }
 
     public void togglePlay() { if (isPlaying()) pause(); else resume(); }
 
@@ -169,14 +221,23 @@ public class PlaybackService extends Service
     }
 
     public void next() {
+        if (queue.isEmpty()) return;
+        if (karisik) { karisikSonraki(); return; }
         if (index + 1 < queue.size()) playIndex(index + 1);
+        else if (tekrar == TEKRAR_TUMU) playIndex(0);
         else { if (mp != null && hazir) mp.pause(); updateSession(); bildirim(); notifyUi(); }
     }
 
     public void prev() {
         if (mp == null) return;
-        if (position() > 3000) seekTo(0);
-        else if (index > 0) playIndex(index - 1);
+        if (position() > 3000) { seekTo(0); return; }
+        if (karisik) {
+            if (!gecmis.isEmpty()) playIndex(gecmis.remove(gecmis.size() - 1));
+            else seekTo(0);
+            return;
+        }
+        if (index > 0) playIndex(index - 1);
+        else if (tekrar == TEKRAR_TUMU) playIndex(queue.size() - 1);
         else seekTo(0);
     }
 
@@ -296,6 +357,7 @@ public class PlaybackService extends Service
     @Override public IBinder onBind(Intent intent) { return binder; }
 
     @Override public void onDestroy() {
+        if (uykuR != null) { uiH.removeCallbacks(uykuR); uykuR = null; }
         unregisterNoisy();
         if (effects != null) effects.release();
         if (mp != null) { try { mp.release(); } catch (Throwable ignored) {} mp = null; }
