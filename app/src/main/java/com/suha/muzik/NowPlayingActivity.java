@@ -8,6 +8,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -102,6 +105,21 @@ public class NowPlayingActivity extends AppCompatActivity implements PlaybackSer
         bQueue.setOnClickListener(v -> startActivity(new Intent(this, QueueActivity.class)));
         bViz.setOnClickListener(v -> startActivity(new Intent(this, VisualizerActivity.class)));
         bStudyo.setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
+
+        // Kapakta sağa/sola kaydırma → önceki/sonraki
+        final GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (e1 == null || e2 == null || !bound) return false;
+                float dx = e2.getX() - e1.getX(), dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) > 120 && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                    if (dx < 0) svc.next(); else svc.prev();
+                    return true;
+                }
+                return false;
+            }
+        });
+        cover.setOnTouchListener((v, ev) -> gd.onTouchEvent(ev));
 
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {

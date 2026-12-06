@@ -62,6 +62,15 @@ public class PlaybackService extends Service
     private final Handler uiH = new Handler(Looper.getMainLooper());
     private Runnable uykuR;
     private long uykuAn = 0;
+    private boolean geriYukluyor = false;
+    private int geriKonum = 0;
+
+    private final Runnable konumSaver = new Runnable() {
+        @Override public void run() {
+            if (mp != null && hazir && mp.isPlaying()) Oturum.konumKaydet(getApplicationContext(), position());
+            uiH.postDelayed(this, 5000);
+        }
+    };
 
     public interface Listener { void onDegisti(); }
 
@@ -91,6 +100,8 @@ public class PlaybackService extends Service
             @Override public void onStop() { stopSelf(); }
         });
         session.setActive(true);
+        oturumGeriYukle();                       // son oturumu (duraklatılmış) geri yükle
+        uiH.postDelayed(konumSaver, 5000);       // konumu düzenli kaydet
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -104,10 +115,10 @@ public class PlaybackService extends Service
 
     /* ── karışık / tekrar ── */
     public int getTekrar() { return tekrar; }
-    public void setTekrar(int m) { tekrar = (m % 3 + 3) % 3; notifyUi(); }
+    public void setTekrar(int m) { tekrar = (m % 3 + 3) % 3; oturumKaydet(); notifyUi(); }
     public void dongTekrar() { setTekrar(tekrar + 1); }
     public boolean isKarisik() { return karisik; }
-    public void setKarisik(boolean k) { karisik = k; gecmis.clear(); notifyUi(); }
+    public void setKarisik(boolean k) { karisik = k; gecmis.clear(); oturumKaydet(); notifyUi(); }
     public void dongKarisik() { setKarisik(!karisik); }
 
     /* ── uyku zamanlayıcı ── */
@@ -121,6 +132,22 @@ public class PlaybackService extends Service
         notifyUi();
     }
     public long uykuKalan() { return uykuAn == 0 ? 0 : Math.max(0, uykuAn - System.currentTimeMillis()); }
+
+    /* ── son oturum ── */
+    private void oturumKaydet() { Oturum.kuyrukKaydet(getApplicationContext(), queue, index, karisik, tekrar); }
+
+    private void oturumGeriYukle() {
+        java.util.List<Long> ids = Oturum.kuyruk(getApplicationContext());
+        if (ids.isEmpty()) return;
+        List<Song> ss = SongStore.idIle(getApplicationContext(), ids);
+        if (ss.isEmpty()) return;
+        queue.clear(); queue.addAll(ss);
+        karisik = Oturum.karisik(getApplicationContext());
+        tekrar = Oturum.tekrar(getApplicationContext());
+        int idx = Oturum.index(getApplicationContext());
+        if (idx < 0 || idx >= queue.size()) idx = 0;
+        playIndex(idx, false, Oturum.konum(getApplicationContext()));
+    }
     public List<Song> getQueue() { return queue; }
     public int getIndex() { return index; }
     public Song current() { return (index >= 0 && index < queue.size()) ? queue.get(index) : null; }
@@ -164,10 +191,15 @@ public class PlaybackService extends Service
         }
     }
 
-    public void playIndex(int i) {
+    public void playIndex(int i) { playIndex(i, true, 0); }
+
+    /** oynat=false ise hazırlar, basKonum'a sarar ve DURAKLATILMIŞ bekler (son oturumu geri yükleme). */
+    private void playIndex(int i, boolean oynat, int basKonum) {
         if (i < 0 || i >= queue.size()) return;
         index = i;
         hazir = false;
+        geriYukluyor = !oynat;
+        geriKonum = basKonum;
         if (mp == null) {
             mp = new MediaPlayer();
             mp.setOnPreparedListener(this);
@@ -183,6 +215,7 @@ public class PlaybackService extends Service
         } catch (Exception e) {
             next();
         }
+        if (oynat) oturumKaydet();
         notifyUi();
     }
 
@@ -194,8 +227,15 @@ public class PlaybackService extends Service
                 Ses.uygula(getApplicationContext(), effects); // kayıtlı Stüdyo ayarlarını geri yükle
             } catch (Throwable ignored) {}
         }
-        if (requestFocus()) { mp.start(); registerNoisy(); }
         kapakYukle();
+        if (geriYukluyor) {
+            // Son oturum: sar ve duraklatılmış bekle, otomatik başlatma.
+            if (geriKonum > 0) try { mp.seekTo(geriKonum); } catch (Throwable ignored) {}
+            geriYukluyor = false; geriKonum = 0;
+            updateSession(); bildirim(); notifyUi();
+            return;
+        }
+        if (requestFocus()) { mp.start(); registerNoisy(); Stats.cal(getApplicationContext(), queue.get(index).id); }
         updateSession(); bildirim(); notifyUi();
     }
 
@@ -248,7 +288,11 @@ public class PlaybackService extends Service
     }
 
     public void pause() {
-        if (mp != null && hazir && mp.isPlaying()) { mp.pause(); updateSession(); bildirim(); notifyUi(); }
+        if (mp != null && hazir && mp.isPlaying()) {
+            mp.pause();
+            Oturum.konumKaydet(getApplicationContext(), position());
+            updateSession(); bildirim(); notifyUi();
+        }
     }
 
     public void next() {
@@ -272,7 +316,7 @@ public class PlaybackService extends Service
         else seekTo(0);
     }
 
-    public void seekTo(int ms) { if (mp != null && hazir) { try { mp.seekTo(ms); } catch (Throwable ignored) {} updateSession(); } }
+    public void seekTo(int ms) { if (mp != null && hazir) { try { mp.seekTo(ms); } catch (Throwable ignored) {} Oturum.konumKaydet(getApplicationContext(), ms); updateSession(); } }
 
     /* ── ses odağı ── */
     private boolean requestFocus() {
@@ -388,6 +432,8 @@ public class PlaybackService extends Service
     @Override public IBinder onBind(Intent intent) { return binder; }
 
     @Override public void onDestroy() {
+        if (mp != null && hazir) Oturum.konumKaydet(getApplicationContext(), position());
+        uiH.removeCallbacks(konumSaver);
         if (uykuR != null) { uiH.removeCallbacks(uykuR); uykuR = null; }
         unregisterNoisy();
         if (effects != null) effects.release();

@@ -10,8 +10,8 @@ android {
         applicationId "com.suha.muzik"
         minSdk 19          // Android 4.4.4 KitKat (E4g)
         targetSdk 28       // eski depolama semantiği; cihazda 19 gibi davranır
-        versionCode 5
-        versionName "0.5.0"
+        versionCode 6
+        versionName "0.6.0"
         vectorDrawables.useSupportLibrary = true
     }
 

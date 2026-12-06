@@ -10,6 +10,16 @@ import java.util.List;
 /** SD kart / dahili hafızadaki müzik dosyalarını MediaStore ile tarar. */
 public class SongStore {
 
+    /** Verilen kimliklerdeki şarkıları, istenen sırayla döndürür (son oturumu geri yüklemek için). */
+    public static List<Song> idIle(Context c, List<Long> ids) {
+        List<Song> r = new ArrayList<>();
+        if (ids == null || ids.isEmpty()) return r;
+        java.util.Map<Long, Song> m = new java.util.HashMap<>();
+        for (Song s : tara(c)) m.put(s.id, s);
+        for (Long id : ids) { Song s = m.get(id); if (s != null) r.add(s); }
+        return r;
+    }
+
     public static List<Song> tara(Context c) {
         List<Song> list = new ArrayList<>();
         String[] proj = {
