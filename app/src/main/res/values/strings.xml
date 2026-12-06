@@ -22,4 +22,14 @@
     <string name="uyku_iptal">Uyku zamanlayıcı kapatıldı</string>
     <string name="fav_eklendi">Favorilere eklendi</string>
     <string name="fav_cikarildi">Favorilerden çıkarıldı</string>
+    <string name="ara">Ara</string>
+    <string name="ara_ipucu">Şarkı, sanatçı, albüm ara…</string>
+    <string name="karisik_tumu">Tümünü karışık çal</string>
+    <string name="tab_sarkilar">Şarkılar</string>
+    <string name="tab_albumler">Albümler</string>
+    <string name="tab_sanatcilar">Sanatçılar</string>
+    <string name="tab_klasorler">Klasörler</string>
+    <string name="tab_favoriler">Favoriler</string>
+    <string name="bos_favori">Henüz favori şarkı yok. Oynatıcıda ♥ ile ekleyin.</string>
+    <string name="bos_sonuc">Sonuç bulunamadı.</string>
 </resources>

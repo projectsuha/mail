@@ -2,16 +2,28 @@ package com.suha.muzik;
 
 import android.Manifest;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.graphics.Bitmap;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Adapter;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -22,7 +34,11 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 public class MainActivity extends AppCompatActivity implements PlaybackService.Listener {
 
@@ -30,8 +46,25 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
 
     private PlaybackService svc;
     private boolean bound = false;
-    private List<Song> songs = new ArrayList<>();
+
+    private final List<Song> allSongs = new ArrayList<>();
+    private List<Song> gosterilen = null;      // ekranda şarkı listesi varsa bu dolu (grup modunda null)
+    private List<Song> drillSongs = null;      // bir gruba inildiğinde o grubun şarkıları
+
+    private int tab = 0;
+    private boolean drilled = false;
+    private boolean arama = false;
+
+    private final String[] TABLAR = {
+            "Şarkılar", "Albümler", "Sanatçılar", "Klasörler", "Favoriler"
+    };
+    private final TextView[] tabViews = new TextView[5];
+
     private ListView list;
+    private HorizontalScrollView tabScroll;
+    private LinearLayout tabBar;
+    private EditText searchBox;
+    private TextView drillBar, empty;
     private View bar;
     private ImageView barCover;
     private TextView barTitle;
@@ -51,6 +84,11 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         super.onCreate(s);
         setContentView(R.layout.activity_main);
         list = findViewById(R.id.list);
+        tabScroll = findViewById(R.id.tabScroll);
+        tabBar = findViewById(R.id.tabBar);
+        searchBox = findViewById(R.id.searchBox);
+        drillBar = findViewById(R.id.drillBar);
+        empty = findViewById(R.id.empty);
         bar = findViewById(R.id.bar);
         barCover = findViewById(R.id.barCover);
         barTitle = findViewById(R.id.barTitle);
@@ -61,10 +99,12 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         findViewById(R.id.barEq).setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
         bar.setOnClickListener(v -> { if (bound && svc.current() != null) acNowPlaying(); });
 
-        list.setOnItemClickListener((p, v, pos, id) -> {
-            if (bound) { svc.setQueue(songs, pos); acNowPlaying(); }
-        });
+        drillBar.setOnClickListener(v -> { drilled = false; render(); });
 
+        list.setOnItemClickListener((p, v, pos, id) -> onItem(pos));
+
+        kurTablar();
+        kurArama();
         izinVeYukle();
     }
 
@@ -73,6 +113,7 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         Intent i = new Intent(this, PlaybackService.class);
         startService(i);
         bindService(i, conn, BIND_AUTO_CREATE);
+        if (!allSongs.isEmpty()) render(); // favoriler sekmesi güncel kalsın
     }
 
     @Override protected void onStop() {
@@ -80,10 +121,25 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         if (bound) { svc.clearListener(this); unbindService(conn); bound = false; }
     }
 
-    private void acNowPlaying() {
-        startActivity(new Intent(this, NowPlayingActivity.class));
+    @Override public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_main, menu);
+        return true;
     }
 
+    @Override public boolean onOptionsItemSelected(MenuItem item) {
+        int id = item.getItemId();
+        if (id == R.id.action_search) { aramaAcKapa(); return true; }
+        if (id == R.id.action_shuffle_all) { karisikTumu(); return true; }
+        return super.onOptionsItemSelected(item);
+    }
+
+    @Override public void onBackPressed() {
+        if (arama) { aramaKapat(); return; }
+        if (drilled) { drilled = false; render(); return; }
+        super.onBackPressed();
+    }
+
+    /* ── izin / yükleme ── */
     private void izinVeYukle() {
         if (Build.VERSION.SDK_INT >= 23 &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -101,11 +157,218 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     }
 
     private void yukle() {
-        songs = SongStore.tara(this);
-        list.setAdapter(new SongAdapter(this, songs));
-        if (songs.isEmpty()) Toast.makeText(this, R.string.muzik_yok, Toast.LENGTH_LONG).show();
+        allSongs.clear();
+        allSongs.addAll(SongStore.tara(this));
+        if (allSongs.isEmpty()) Toast.makeText(this, R.string.muzik_yok, Toast.LENGTH_LONG).show();
+        render();
     }
 
+    /* ── sekmeler ── */
+    private void kurTablar() {
+        for (int i = 0; i < TABLAR.length; i++) {
+            final int idx = i;
+            TextView tv = new TextView(this);
+            tv.setText(TABLAR[i]);
+            tv.setTextSize(15);
+            tv.setPadding(dp(16), dp(14), dp(16), dp(14));
+            tv.setOnClickListener(v -> secTab(idx));
+            tabViews[i] = tv;
+            tabBar.addView(tv);
+        }
+        stilTablar();
+    }
+
+    private void secTab(int i) {
+        if (arama) aramaKapat();
+        tab = i;
+        drilled = false;
+        stilTablar();
+        render();
+    }
+
+    private void stilTablar() {
+        for (int i = 0; i < tabViews.length; i++) {
+            boolean akt = (i == tab) && !arama;
+            tabViews[i].setTextColor(getResources().getColor(akt ? R.color.wk_accent : R.color.wk_text2));
+            tabViews[i].setTypeface(null, akt ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
+    /* ── arama ── */
+    private void kurArama() {
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { if (arama) render(); }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+    }
+
+    private void aramaAcKapa() { if (arama) aramaKapat(); else aramaAc(); }
+
+    private void aramaAc() {
+        arama = true;
+        drilled = false;
+        searchBox.setVisibility(View.VISIBLE);
+        tabScroll.setVisibility(View.GONE);
+        searchBox.requestFocus();
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.showSoftInput(searchBox, InputMethodManager.SHOW_IMPLICIT);
+        stilTablar();
+        render();
+    }
+
+    private void aramaKapat() {
+        arama = false;
+        searchBox.setText("");
+        searchBox.setVisibility(View.GONE);
+        tabScroll.setVisibility(View.VISIBLE);
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(searchBox.getWindowToken(), 0);
+        stilTablar();
+        render();
+    }
+
+    private void karisikTumu() {
+        if (!bound || allSongs.isEmpty()) return;
+        svc.setKarisik(true);
+        svc.setQueue(allSongs, new java.util.Random().nextInt(allSongs.size()));
+        acNowPlaying();
+    }
+
+    /* ── içerik oluşturma ── */
+    private void render() {
+        if (arama) {
+            String q = searchBox.getText().toString().trim().toLowerCase(Locale.getDefault());
+            drillBar.setVisibility(View.GONE);
+            if (q.isEmpty()) { setSongs(allSongs, null); return; }
+            setSongs(suz(q), getString(R.string.bos_sonuc));
+            return;
+        }
+        if (drilled && drillSongs != null) {
+            drillBar.setVisibility(View.VISIBLE);
+            setSongs(drillSongs, null);
+            return;
+        }
+        drillBar.setVisibility(View.GONE);
+        switch (tab) {
+            case 1: setGroups(gruplarAlbum()); break;
+            case 2: setGroups(gruplarSanatci()); break;
+            case 3: setGroups(gruplarKlasor()); break;
+            case 4: setSongs(favoriler(), getString(R.string.bos_favori)); break;
+            default: setSongs(allSongs, null); break;
+        }
+    }
+
+    private void setSongs(List<Song> s, String bosMetin) {
+        gosterilen = s;
+        list.setAdapter(new SongAdapter(this, s));
+        bosDurum(s.isEmpty(), bosMetin);
+    }
+
+    private void setGroups(List<Grup> g) {
+        gosterilen = null;
+        list.setAdapter(new GroupAdapter(this, g));
+        bosDurum(g.isEmpty(), getString(R.string.muzik_yok));
+    }
+
+    private void bosDurum(boolean bos, String metin) {
+        if (bos && metin != null) {
+            empty.setText(metin);
+            empty.setVisibility(View.VISIBLE);
+        } else {
+            empty.setVisibility(View.GONE);
+        }
+    }
+
+    private void onItem(int pos) {
+        Adapter ad = list.getAdapter();
+        if (ad instanceof GroupAdapter) {
+            Grup g = ((GroupAdapter) ad).getItem(pos);
+            if (g == null) return;
+            drilled = true;
+            drillSongs = g.sarkilar;
+            drillBar.setText("‹   " + g.ad);
+            render();
+        } else {
+            if (bound && gosterilen != null && pos >= 0 && pos < gosterilen.size()) {
+                svc.setQueue(gosterilen, pos);
+                acNowPlaying();
+            }
+        }
+    }
+
+    /* ── gruplar ── */
+    private List<Song> suz(String q) {
+        List<Song> r = new ArrayList<>();
+        for (Song s : allSongs) {
+            if (ic(s.title, q) || ic(s.artist, q) || ic(s.album, q)) r.add(s);
+        }
+        return r;
+    }
+
+    private boolean ic(String v, String q) {
+        return v != null && v.toLowerCase(Locale.getDefault()).contains(q);
+    }
+
+    private List<Grup> gruplarAlbum() {
+        Map<Long, Grup> m = new LinkedHashMap<>();
+        for (Song s : allSongs) {
+            Grup g = m.get(s.albumId);
+            if (g == null) {
+                g = new Grup(ad(s.album, "Bilinmeyen albüm"), ad(s.artist, "Bilinmeyen sanatçı"), s.albumId);
+                m.put(s.albumId, g);
+            }
+            g.sarkilar.add(s);
+        }
+        return sayili(new ArrayList<>(m.values()));
+    }
+
+    private List<Grup> gruplarSanatci() {
+        Map<String, Grup> m = new LinkedHashMap<>();
+        for (Song s : allSongs) {
+            String key = ad(s.artist, "Bilinmeyen sanatçı");
+            Grup g = m.get(key);
+            if (g == null) { g = new Grup(key, "", s.albumId); m.put(key, g); }
+            g.sarkilar.add(s);
+        }
+        return sayili(new ArrayList<>(m.values()));
+    }
+
+    private List<Grup> gruplarKlasor() {
+        Map<String, Grup> m = new LinkedHashMap<>();
+        for (Song s : allSongs) {
+            String path = s.data != null ? s.data : "";
+            int sl = path.lastIndexOf('/');
+            String dir = sl > 0 ? path.substring(0, sl) : "/";
+            String ad = sl > 0 ? dir.substring(dir.lastIndexOf('/') + 1) : dir;
+            Grup g = m.get(dir);
+            if (g == null) { g = new Grup(ad.isEmpty() ? dir : ad, "", s.albumId); m.put(dir, g); }
+            g.sarkilar.add(s);
+        }
+        return sayili(new ArrayList<>(m.values()));
+    }
+
+    /** Alt satırı boş olan gruplara "N şarkı" yazar; ada göre sıralar. */
+    private List<Grup> sayili(List<Grup> g) {
+        for (Grup x : g) {
+            if (x.alt == null || x.alt.isEmpty()) x.alt = x.sarkilar.size() + " şarkı";
+        }
+        java.util.Collections.sort(g, (a, b) -> a.ad.compareToIgnoreCase(b.ad));
+        return g;
+    }
+
+    private List<Song> favoriler() {
+        Set<String> ids = Fav.ids(this);
+        List<Song> r = new ArrayList<>();
+        for (Song s : allSongs) if (ids.contains(String.valueOf(s.id))) r.add(s);
+        return r;
+    }
+
+    private String ad(String v, String bos) {
+        return (v == null || v.isEmpty() || "<unknown>".equals(v)) ? bos : v;
+    }
+
+    /* ── alt çubuk ── */
     @Override public void onDegisti() {
         runOnUiThread(() -> {
             final Song cur = bound ? svc.current() : null;
@@ -126,4 +389,8 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
             }
         });
     }
+
+    private void acNowPlaying() { startActivity(new Intent(this, NowPlayingActivity.class)); }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 }
