@@ -125,6 +125,36 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         kurTablar();
         kurArama();
         izinVeYukle();
+        cokmeKaydiGoster();
+    }
+
+    /** Önceki açılışta çökme olduysa hata metnini göster + kopyalama imkânı sun. */
+    private void cokmeKaydiGoster() {
+        final String log = CrashLog.oku(this);
+        if (log == null) return;
+        final TextView tv = new TextView(this);
+        tv.setText(log);
+        tv.setTextSize(11);
+        tv.setTextColor(getResources().getColor(R.color.wk_text2));
+        tv.setTypeface(Typeface.MONOSPACE);
+        int pad = dp(14);
+        tv.setPadding(pad, pad, pad, pad);
+        tv.setTextIsSelectable(true);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.cokme_baslik)
+                .setView(sv)
+                .setPositiveButton(R.string.cokme_kopyala, (d, w) -> {
+                    try {
+                        android.content.ClipboardManager cm =
+                                (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("cokme", log));
+                        Toast.makeText(this, R.string.cokme_kopyalandi, Toast.LENGTH_SHORT).show();
+                    } catch (Throwable ignored) {}
+                })
+                .setNegativeButton(R.string.cokme_temizle, (d, w) -> CrashLog.temizle(this))
+                .show();
     }
 
     @Override protected void onStart() {

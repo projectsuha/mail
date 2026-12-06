@@ -66,4 +66,9 @@
     <string name="yedek_yuklendi">Yedek geri yüklendi</string>
     <string name="yedek_gecersiz">Geçersiz yedek dosyası</string>
     <string name="yedek_hata">İşlem yapılamadı</string>
+    <!-- çökme kaydı -->
+    <string name="cokme_baslik">Son çökme kaydı</string>
+    <string name="cokme_kopyala">Kopyala</string>
+    <string name="cokme_temizle">Temizle</string>
+    <string name="cokme_kopyalandi">Panoya kopyalandı — Claude\'a yapıştırabilirsin</string>
 </resources>
