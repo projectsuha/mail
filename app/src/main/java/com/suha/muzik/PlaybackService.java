@@ -1,7 +1,6 @@
 package com.suha.muzik;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -376,12 +375,7 @@ public class PlaybackService extends Service
 
     /* ── bildirim ── */
     private void kanalKur() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CH, "Oynatma", NotificationManager.IMPORTANCE_LOW);
-            ch.setShowBadge(false);
-            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (nm != null) nm.createNotificationChannel(ch);
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Kanal.kur(this, CH);
     }
 
     private void bildirim() {

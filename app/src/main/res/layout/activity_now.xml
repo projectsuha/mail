@@ -146,7 +146,7 @@
             android:layout_width="0dp"
             android:layout_height="52dp"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/karisik"
             app:srcCompat="@drawable/ic_shuffle" />
 
@@ -155,7 +155,7 @@
             android:layout_width="0dp"
             android:layout_height="60dp"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/onceki"
             app:srcCompat="@drawable/ic_prev" />
 
@@ -164,7 +164,7 @@
             android:layout_width="0dp"
             android:layout_height="72dp"
             android:layout_weight="1.3"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/cal_duraklat"
             android:scaleType="fitCenter"
             android:padding="8dp"
@@ -175,7 +175,7 @@
             android:layout_width="0dp"
             android:layout_height="60dp"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/sonraki"
             app:srcCompat="@drawable/ic_next" />
 
@@ -184,7 +184,7 @@
             android:layout_width="0dp"
             android:layout_height="52dp"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/tekrar"
             app:srcCompat="@drawable/ic_repeat" />
     </LinearLayout>
@@ -203,7 +203,7 @@
             android:id="@+id/npFav"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/favori"
             app:srcCompat="@drawable/ic_heart" />
 
@@ -217,7 +217,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginRight="4dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/gorsellestirici"
             app:srcCompat="@drawable/ic_viz" />
 
