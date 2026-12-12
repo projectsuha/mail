@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
@@ -88,60 +89,98 @@
             android:visibility="gone" />
     </FrameLayout>
 
+    <!-- Alt mini-oynatıcı -->
     <LinearLayout
         android:id="@+id/bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="8dp"
+        android:orientation="vertical"
         android:background="@color/wk_bar2"
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone">
 
-        <ImageView
-            android:id="@+id/barCover"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginRight="10dp"
-            android:scaleType="centerCrop"
-            android:contentDescription="@null" />
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/wk_line" />
 
-        <TextView
-            android:id="@+id/barTitle"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:singleLine="true"
-            android:ellipsize="end"
-            android:textColor="@color/wk_text"
-            android:text="" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingLeft="10dp"
+            android:paddingRight="4dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp">
 
-        <Button
-            android:id="@+id/barPlay"
-            style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="48dp"
-            android:textColor="@color/wk_text"
-            android:text="▶" />
+            <ImageView
+                android:id="@+id/barCover"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginRight="12dp"
+                android:scaleType="centerCrop"
+                android:contentDescription="@null" />
 
-        <Button
-            android:id="@+id/barNext"
-            style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="48dp"
-            android:textColor="@color/wk_text"
-            android:text="⏭" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-        <Button
-            android:id="@+id/barEq"
-            style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/wk_accent"
-            android:text="@string/studyo" />
+                <TextView
+                    android:id="@+id/barTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textColor="@color/wk_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:text="" />
+
+                <TextView
+                    android:id="@+id/barArtist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textColor="@color/wk_text2"
+                    android:textSize="12sp"
+                    android:text="" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/barPlay"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:scaleType="fitCenter"
+                android:padding="11dp"
+                android:contentDescription="@string/cal_duraklat"
+                app:srcCompat="@drawable/ic_play" />
+
+            <ImageButton
+                android:id="@+id/barNext"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:scaleType="fitCenter"
+                android:padding="13dp"
+                android:contentDescription="@string/sonraki"
+                app:srcCompat="@drawable/ic_next" />
+
+            <ImageButton
+                android:id="@+id/barEq"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:scaleType="fitCenter"
+                android:padding="13dp"
+                android:contentDescription="@string/studyo"
+                app:srcCompat="@drawable/ic_eq" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

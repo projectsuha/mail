@@ -20,10 +20,10 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Adapter;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -77,8 +77,8 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
     private TextView drillBar, empty;
     private View bar;
     private ImageView barCover;
-    private TextView barTitle;
-    private Button barPlay;
+    private TextView barTitle, barArtist;
+    private ImageButton barPlay, barNext, barEq;
 
     private final ServiceConnection conn = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName n, IBinder b) {
@@ -103,17 +103,22 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
         bar = findViewById(R.id.bar);
         barCover = findViewById(R.id.barCover);
         barTitle = findViewById(R.id.barTitle);
+        barArtist = findViewById(R.id.barArtist);
         barPlay = findViewById(R.id.barPlay);
+        barNext = findViewById(R.id.barNext);
+        barEq = findViewById(R.id.barEq);
 
-        // Vurgu rengini koddan uygula (XML'deki statik turuncunun yerine seçili renk)
+        // Vurgu + ikon renkleri (XML'deki statik turuncunun yerine seçili renk)
         int ac = Tema.accent(this);
+        int beyaz = getResources().getColor(R.color.wk_text);
         drillBar.setTextColor(ac);
-        Button eq = findViewById(R.id.barEq);
-        eq.setTextColor(ac);
+        barPlay.setColorFilter(beyaz);
+        barNext.setColorFilter(beyaz);
+        barEq.setColorFilter(ac);
 
         barPlay.setOnClickListener(v -> { if (bound) svc.togglePlay(); });
-        findViewById(R.id.barNext).setOnClickListener(v -> { if (bound) svc.next(); });
-        eq.setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
+        barNext.setOnClickListener(v -> { if (bound) svc.next(); });
+        barEq.setOnClickListener(v -> startActivity(new Intent(this, EqActivity.class)));
         bar.setOnClickListener(v -> { if (bound && svc.current() != null) acNowPlaying(); });
 
         drillBar.setOnClickListener(v -> { drilled = false; drillPlaylist = null; render(); });
@@ -752,8 +757,10 @@ public class MainActivity extends AppCompatActivity implements PlaybackService.L
             final Song cur = bound ? svc.current() : null;
             if (cur == null) { bar.setVisibility(View.GONE); return; }
             bar.setVisibility(View.VISIBLE);
-            barTitle.setText(cur.toString());
-            barPlay.setText(svc.isPlaying() ? "⏸" : "▶");
+            barTitle.setText(cur.title);
+            barArtist.setText(ad(cur.artist, "Bilinmeyen sanatçı"));
+            barPlay.setImageResource(svc.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play);
+            barPlay.setColorFilter(getResources().getColor(R.color.wk_text));
             int px = Math.round(44 * getResources().getDisplayMetrics().density);
             barCover.setTag(cur.albumId);
             Bitmap mem = AlbumArt.bellek(cur.albumId);
