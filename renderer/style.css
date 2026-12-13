@@ -1,14 +1,15 @@
 :root{
-  --bg:#f3f3f3; --bg2:#ffffff; --ray:#eaecef; --line:#e3e6eb;
-  --fg:#1b1e24; --fg2:#5b616e; --acc:#2f6bb3; --acc-soft:#e9f0f8;
+  /* Windows 11 / Outlook (Fluent) — açık tema */
+  --bg:#f5f5f5; --bg2:#ffffff; --ray:#fafafa; --line:#e5e5e5;
+  --fg:#1b1a19; --fg2:#605e5c; --acc:#0f6cbd; --acc-soft:#eff6fc;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
-  --bg:#181a1f; --bg2:#1e2127; --ray:#15171c; --line:#2c313a;
-  --fg:#eef0f4; --fg2:#9aa1ad; --acc:#7ea8e0; --acc-soft:rgba(126,168,224,.16); color-scheme:dark; }}
+  --bg:#1f1f1f; --bg2:#2b2b2b; --ray:#1b1b1b; --line:rgba(255,255,255,.09);
+  --fg:#ffffff; --fg2:rgba(255,255,255,.78); --acc:#479ef5; --acc-soft:rgba(71,158,245,.15); color-scheme:dark; }}
 :root[data-theme="dark"]{
-  --bg:#181a1f; --bg2:#1e2127; --ray:#15171c; --line:#2c313a;
-  --fg:#eef0f4; --fg2:#9aa1ad; --acc:#7ea8e0; --acc-soft:rgba(126,168,224,.16); color-scheme:dark;
+  --bg:#1f1f1f; --bg2:#2b2b2b; --ray:#1b1b1b; --line:rgba(255,255,255,.09);
+  --fg:#ffffff; --fg2:rgba(255,255,255,.78); --acc:#479ef5; --acc-soft:rgba(71,158,245,.15); color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
